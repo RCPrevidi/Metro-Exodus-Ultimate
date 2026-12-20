@@ -68,6 +68,8 @@ settings! {
     craft_ammo = 1.0, 0.0, 2.0;
     ammo_cost = 0.5, 0.0, 10.0;
     ammo_capacity = 2.0, 1.0, 20.0;
+    // 17 bolts for the Helsing made by so many at a time, for the price of one (1 = the game's own)
+    bolt_batch = 10.0, 1.0, 50.0;
     // 7 loot: times the game's own
     loot = 3.0, 0.0, 10.0;
     // 8 the medpen by the left palm (how far from straight up it may be, degrees), the buzz near a holster
@@ -83,6 +85,40 @@ settings! {
     hybrid_turn_ease = 15.0, 1.0, 45.0;
     // 14 the mod's crash after a gun with a scope was used: its list of the scope's textures is never emptied
     mend_lists = 1.0, 0.0, 1.0;
+    // 15 the knife: how near a hand must be to take it (m), how long a turn takes (s); the least speed of a cut and of the
+    // fist (m/s), how soon the same one can be hit again (s); damage of each (1 = a mutant's whole health), push of the fist
+    knife = 1.0, 0.0, 1.0;
+    knife_reach = 0.18, 0.05, 0.6;
+    knife_flesh = 0.18, 0.02, 0.4;
+    knife_turn = 0.16, 0.02, 1.0;
+    knife_speed = 0.8, 0.1, 10.0;
+    knife_punch_speed = 2.2, 0.5, 10.0;
+    knife_again = 0.35, 0.05, 5.0;
+    knife_cut = 0.34, 0.0, 100.0;
+    knife_stab = 1.5, 0.0, 100.0;
+    knife_fist = 0.15, 0.0, 100.0;
+    knife_fling = 6.0, 0.0, 100.0;
+    // 18 damage, times the game's own: what he does, what creatures and people do to him, all the rest (falls, fire, gas)
+    damage_dealt = 1.0, 0.0, 100.0;
+    damage_enemies = 1.0, 0.0, 100.0;
+    damage_world = 0.5, 0.0, 100.0;
+    // 19 the knife's dash: how far for a swing and for a thrust (m, 0 = none), how fast (m/s), seconds between two, how long
+    // nothing hurts him after it (s); how fast the point must be for a swing, the hand for a thrust (m/s); its sound
+    knife_dash = 1.0, 0.0, 5.0;
+    knife_dash_thrust = 2.0, 0.0, 5.0;
+    knife_dash_speed = 8.0, 1.0, 30.0;
+    knife_dash_wait = 1.0, 0.0, 30.0;
+    knife_dash_safe = 0.5, 0.0, 10.0;
+    knife_swing_at = 3.0, 0.5, 20.0;
+    knife_thrust_at = 1.5, 0.3, 10.0;
+    knife_sound = 1.0, 0.0, 4.0;
+    // 20 ladders by hand: the grip alone climbs them, the game's own way is on X
+    ladders = 1.0, 0.0, 1.0;
+    // 21 the Stallion and Sammy at the Aurora's workbench
+    extra_guns = 0.0, 0.0, 1.0;
+    // 16 a creature may take hold of him only so many seconds after it came this near (m); 0 = at once, as in the game
+    grab_wait = 4.0, 0.0, 60.0;
+    grab_near = 3.0, 1.0, 40.0;
     // 11 quick saves
     quick_saves = 1.0, 0.0, 1.0;
     quick_saves_skip = 0.0, 0.0, 1000.0;
@@ -94,7 +130,10 @@ settings! {
     bullet_speed_others = 1.0, 0.2, 10.0;
     log_climb = 0.0, 0.0, 2.0;
     log_gun = 0.0, 0.0, 1.0;
+    log_knife = 0.0, 0.0, 2.0;
     log_body = 0.0, 0.0, 2.0;
+    log_damage = 0.0, 0.0, 1.0;
+    log_faults = 0.0, 0.0, 1.0;
 }
 
 struct Store {
@@ -137,6 +176,8 @@ fn reload(s: &mut Store) {
     s.cfg = c;
     crate::log(&format!("[settings] {c:?}"));
 }
+/// the folder that the settings and this DLL are in
+pub fn dir() -> Option<PathBuf> { Some(STORE.get()?.lock().unwrap_or_else(|e| e.into_inner()).path.parent()?.to_path_buf()) }
 pub fn get() -> Cfg {
     let Some(s) = STORE.get() else { return Cfg::DEFAULT };
     let mut s = s.lock().unwrap_or_else(|e| e.into_inner());

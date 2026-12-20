@@ -8,7 +8,7 @@
 //! The buzz: the mod shakes a hand when it comes to an area and again when it leaves, so arms that swing at
 //! his hips rumble all the way. Here each area gives a hand one short buzz, and then none until that hand was well away
 //! from his body. Another area has a buzz of its own.
-use crate::{cfg, climb, game::*, gun, input, log};
+use crate::{cfg, climb, game::*, gun, input, knife, log};
 use std::sync::Mutex;
 
 /// an area: 0x168 long, its name at +8
@@ -43,6 +43,12 @@ unsafe fn asks() -> bool {
 
 /// Which area is this hand in? (list, answer, the hands, which hand, the button, just pressed)
 pub unsafe fn find(list: usize, hand: usize, button: usize, pressed: usize, ask: impl Fn() -> usize) -> usize {
+    if button as u16 == GRIP && (knife::holds(hand as u8 as usize) || pressed as u8 != 0 && knife::takes(hand as u8 as usize)) {
+        // (no area of the mod's for a hand that has the knife)
+        let r = ask();
+        wr(r + 0x38, 0u8);
+        return r;
+    }
     if hand as u8 != 0 || button as u16 != GRIP || pressed as u8 == 0 || !asks() { return ask(); }
     let Some(z) = medpen(list) else { return ask() };
     let (radius, rank): (f32, i32) = (rd(z + RADIUS), rd(z + RANK));

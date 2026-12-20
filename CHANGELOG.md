@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9
+
+- A knife at the belt, where the throwables were. Either hand takes it, also beside a gun, and the trigger turns it round. The other fist punches.
+- The knife's dash: a swing takes you a metre toward the enemy, a thrust two. Nothing hurts you on the way and half a second after it.
+- Ladders by hand, with the grip alone. The game's own way up is on button X.
+- Damage settings: what you do, what enemies do to you, and the rest. Falls, fire and gas take half by default.
+- Mutants that take hold of you wait 4 seconds after they have come near.
+- One craft makes ten bolts for the Helsing.
+- The Stallion and Sammy at the Aurora's workbench, if Sam's Story is installed. Off by default.
+- `log_faults = 1` writes the place of a crash into the log.
+
+Your old `MetroExodusUltimate.ini` still works. What is not in it has the default value.
+
 ## 0.8.1
 
 New licence, see `LICENSE`.

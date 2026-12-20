@@ -19,6 +19,8 @@ pub struct Plan {
     since: Instant,
     secs: f32,
     long: f32,
+    /// the knife's dash: along the ground, and this fast (game units a second); 0 = a vault
+    pub dash: f32,
 }
 fn flat(v: V3) -> V3 {
     let l = (v[0] * v[0] + v[2] * v[2]).sqrt();
@@ -115,7 +117,7 @@ pub unsafe fn plan(sc: &Scene, feet: V3, eye_h: f32, fwd: V3, wall: Option<V3>, 
     let mut no = String::from("too deep to pass over");
     let make = |path: [V3; 4], over: bool| {
         let long: f32 = path.windows(2).map(|p| len(sub(p[1], p[0]))).sum();
-        Plan { path, high, top, over, fwd, since: Instant::now(), secs: (1.15 * long / (c.vault_speed * u)).max(0.15), long }
+        Plan { path, high, top, over, fwd, since: Instant::now(), secs: (1.15 * long / (c.vault_speed * u)).max(0.15), long, dash: 0.0 }
     };
     if deep <= c.vault_depth * u {
         for past in [0.45, 0.60, 0.80] {
@@ -160,6 +162,11 @@ pub enum Now {
     Failed(V3),
 }
 impl Plan {
+    /// along the ground through these places
+    pub fn along(path: [V3; 4], speed: f32) -> Plan {
+        let long: f32 = path.windows(2).map(|p| len(sub(p[1], p[0]))).sum();
+        Plan { path, high: 0.0, top: 0.0, over: false, fwd: flat(sub(path[3], path[0])), since: Instant::now(), secs: (long / speed).max(0.05), long, dash: speed }
+    }
     pub fn start(&mut self) { self.since = Instant::now(); }
     pub fn end(&self) -> V3 { self.path[3] }
     pub fn secs(&self) -> f32 { self.since.elapsed().as_secs_f32() }
@@ -178,6 +185,7 @@ impl Plan {
         }
         if x >= 1.0 {
             let off = len(sub(feet, self.path[3]));
+            if self.dash > 0.0 && (off < 0.10 * u || t > self.secs + 0.12) { return Now::Done([0.0, -0.01, 0.0]); }
             if off < 0.02 * u || off < 0.10 * u && t > self.secs + 0.15 { return Now::Done(if self.over { mul(self.fwd, 1.2 * u) } else { [0.0, -0.01, 0.0] }); }
             if t > self.secs + 0.6 { return Now::Failed([0.0, -0.01, 0.0]); }
         }

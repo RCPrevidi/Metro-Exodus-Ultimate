@@ -1,7 +1,7 @@
 //! 2 - climbing, with the rules of RDRVR (its climb.cpp): an empty hand gripping a surface holds it and the body moves
 //! opposite the hand; the newest grab leads; the jump while holding climbs over a ledge within reach, else kicks up the wall.
 //! Holding an edge and pulling past it takes him over it (vault.rs), as does the game's own vault: the body alone moves.
-use crate::{cfg, game::*, log, m::*, vault, vault::{Ask, Plan}, walk};
+use crate::{cfg, game::*, ladder, log, m::*, vault, vault::{Ask, Plan}, walk};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -30,6 +30,8 @@ pub struct Hit {
     pub group: u32,
     pub actor: usize,
 }
+/// (group 4 with 1 in the bits above: his own body)
+const HIMSELF: usize = 1;
 pub struct Scene(usize);
 impl Scene {
     pub unsafe fn lock() -> Option<Scene> {
@@ -73,11 +75,17 @@ impl Scene {
         }).fold(0.0, f32::max)
     }
     /// `only`: nothing but this object (0 = everything)
-    unsafe fn cast(&self, from: V3, dir: V3, r: f32, len: f32, only: usize) -> Option<Hit> {
-        unsafe extern "system" fn others(_shape: usize, actor: usize, _group: u32, only: usize) -> u8 { (actor != only) as u8 }
+    unsafe fn cast(&self, from: V3, dir: V3, r: f32, len: f32, only: usize) -> Option<Hit> { self.among(GROUPS, from, dir, r, len, only) }
+    /// somebody (true) or a thing on the way of a blade
+    pub unsafe fn meets(&self, from: V3, dir: V3, r: f32, len: f32) -> Option<(Hit, bool)> {
+        self.among(0x10, from, dir, r, len, HIMSELF).map(|h| (h, true)).or_else(|| self.cast(from, dir, r, len, 0).map(|h| (h, false)))
+    }
+    /// `only`: 0 = everything, HIMSELF = everybody but the player, else nothing but this object
+    unsafe fn among(&self, groups: u32, from: V3, dir: V3, r: f32, len: f32, only: usize) -> Option<Hit> {
+        unsafe extern "system" fn others(_shape: usize, actor: usize, group: u32, only: usize) -> u8 { if only == HIMSELF { (group == 36) as u8 } else { (actor != only) as u8 } }
         let f: unsafe extern "system" fn(*const usize, *mut u8, *const V3, f32, *const V3, f32, *const Filter) -> usize =
             std::mem::transmute(modv(SWEEP));
-        let flt = Filter { groups: GROUPS, moving: 1, fixed: 1, _p: 0, skip: if only != 0 { others as *const () as usize } else { 0 }, ctx: only, f18: 0, f19: 0, _q: [0; 6] };
+        let flt = Filter { groups, moving: 1, fixed: 1, _p: 0, skip: if only != 0 { others as *const () as usize } else { 0 }, ctx: only, f18: 0, f19: 0, _q: [0; 6] };
         let mut out = [0u64; 12];
         f(&self.0, out.as_mut_ptr() as *mut u8, &from, r, &dir, len.max(0.001), &flt);
         let a = out.as_ptr() as usize;
@@ -100,6 +108,8 @@ struct Hold {
     /// the surface under the palm
     hit: Hit,
     id: u64,
+    /// on a ladder: the grip alone keeps it
+    ladder: bool,
 }
 /// the hand at the grab, as the headset saw it (metres): where it was and the way to him
 #[derive(Clone, Copy)]
@@ -222,13 +232,18 @@ unsafe fn step(player: usize) {
     }
     let fwd = flat(camera().fwd);
     let (sq, tr) = crate::input::with(|i| (i.squeeze, i.trigger));
+    // on a ladder by the game's own way his hands are the game's
+    let rides = ladder::rides(player);
     let mut scene = None;
     for i in 0..2 {
         let was = s.grip[i];
         // with climbing off no hand takes hold; vaulting goes on
         // grip and trigger together: the grip alone is for things he wants to pick up
         let on = if was { 0.35 } else { 0.6 };
-        s.grip[i] = c.climb > 0.0 && sq[i] > on && (c.climb_trigger <= 0.0 || tr[i] > on);
+        let lad = if s.hold[i].is_none() && sq[i] > on { hand(i).and_then(|(p, q, _, _)| ladder::at(add(p, mul(unrot(q, [0.0, 0.0, 1.0]), 0.08 * u)), eye)) } else { None };
+        // but a ladder is nothing to pick up: there the grip alone will do, the trigger makes no difference
+        let alone = c.climb_trigger <= 0.0 || lad.is_some() || s.hold[i].is_some_and(|h| h.ladder);
+        s.grip[i] = c.climb > 0.0 && !rides && !crate::knife::holds(i) && sq[i] > on && (alone || tr[i] > on);
         // a hand left on the edge comes along once it is let go or he is past it
         if let (Some(h), Some((_, _, raw, _))) = (s.rest[i], hand(i)) {
             if !s.grip[i] || s.over.is_none() || len(sub(raw, h.at)) > 0.40 * u { s.rest[i] = None; }
@@ -272,6 +287,25 @@ unsafe fn step(player: usize) {
         let palm = add(p, mul(along, 0.08 * u));
         let r = 0.07 * u;
         let reach = c.climb_reach * u;
+        // a ladder's rungs need no feeling for; over its upper end it is the edge there, felt for as ever
+        if let Some(mut l) = lad.filter(|l| l.rungs) {
+            if s.over.is_some() { continue }
+            // the hand lands on the rung that is nearest: felt for from above and from below, in the ladder's own plane
+            let rung = [(0.28, -1.0), (-0.28, 1.0)].iter().filter_map(|(y, way)| {
+                sc.sweep(add(l.p, [0.0, y * u, 0.0]), [0.0, *way, 0.0], 0.02 * u, 0.56 * u).filter(|h| h.d > 0.0).map(|h| h.p[1] - l.p[1])
+            }).min_by(|a, b| a.abs().total_cmp(&b.abs()));
+            if c.log_climb > 0.0 { log(&format!("[climb] the nearest rung is {:.2?} m over the hand", rung.map(|r| r / u))); }
+            if let Some(r) = rung { l.p[1] += r; }
+            s.press[i] = None;
+            s.kick = None;
+            s.told.clear();
+            s.pull[i] = tracked(i).map(|(g, h)| Pull { hand: g, to_him: flat(sub(h, g)) });
+            s.hold[i] = Some(Hold { at: raw, hit: Hit { p: l.p, n: l.n, d: 0.0, group: 0, actor: 0 }, id: s.n, ladder: true });
+            s.lead = i;
+            if c.climb_pulse > 0.0 { crate::input::pulse(i, c.climb_pulse, 40); }
+            log(&format!("[climb] {} hand holds a ladder at {:.2?} ({:.2} m from the palm)", ["left", "right"][i], l.p, len(sub(l.p, palm)) / u));
+            continue;
+        }
         // first the face he sees at his palm, from the eyes: a palm pushed through a thin wall touches nothing itself
         let v = sub(palm, eye);
         let l = len(v);
@@ -288,7 +322,7 @@ unsafe fn step(player: usize) {
         };
         s.press[i] = None;
         // not the level itself: a crate, a bottle, a chair is no hold
-        if h.group != 0 {
+        if h.group != 0 && lad.is_none() {
             let mut z = sc.size(&h, u) / u;
             if z < c.climb_min_size { z = z.max(sc.face(&h, u) / u); }
             if z < c.climb_min_size {
@@ -301,7 +335,7 @@ unsafe fn step(player: usize) {
         s.kick = None;
         s.told.clear();
         s.pull[i] = tracked(i).map(|(g, h)| Pull { hand: g, to_him: flat(sub(h, g)) });
-        s.hold[i] = Some(Hold { at: raw, hit: h, id: s.n });
+        s.hold[i] = Some(Hold { at: raw, hit: h, id: s.n, ladder: lad.is_some() });
         s.lead = i;
         if c.climb_pulse > 0.0 { crate::input::pulse(i, c.climb_pulse, 40); }
         log(&format!("[climb] {} hand holds at {:.2?} ({:.2} m from the palm, facing {:.2?}, group {})", ["left", "right"][i], h.p, h.d / u, h.n, h.group));
@@ -432,7 +466,7 @@ unsafe fn step(player: usize) {
         match p.now(feet, u) {
             vault::Now::To(t) => s.target = Some(t),
             vault::Now::Done(v) => {
-                log(&format!("[vault] done in {:.2} s", p.secs()));
+                log(&format!("[{}] done in {:.2} s", if p.dash > 0.0 { "dash" } else { "vault" }, p.secs()));
                 s.over = None; s.target = None; s.vel = v;
             }
             vault::Now::Failed(v) => {
@@ -449,6 +483,21 @@ fn begin(s: &mut S, mut p: Plan) {
     s.over = Some(p);
     s.say = Some((vault::Say { over: p.over, high: p.high > vault::HIGH, long: false }, 0));
 }
+/// The knife's dash: his feet through these places, his body in nobody's way. False: he is busy with something else.
+pub fn glide(path: [V3; 4], speed: f32) -> bool {
+    let mut s = ST.lock().unwrap_or_else(|e| e.into_inner());
+    if s.hold.iter().any(|h| h.is_some()) || s.over.is_some() || s.kick.is_some() { return false; }
+    s.over = Some(Plan::along(path, speed));
+    s.say = None;
+    true
+}
+/// (he is near enough)
+pub fn glide_ends() {
+    let mut s = ST.lock().unwrap_or_else(|e| e.into_inner());
+    if s.over.is_some_and(|p| p.dash > 0.0) { s.over = None; s.target = None; s.vel = [0.0, -0.01, 0.0]; }
+}
+/// how long yet (None: no dash)
+pub fn gliding() -> bool { ST.lock().unwrap_or_else(|e| e.into_inner()).over.is_some_and(|p| p.dash > 0.0) }
 /// the eye over the feet: what his head does, not the lag between the two records while he moves
 unsafe fn eye_over_feet(eye: V3, feet: V3, s: &mut S) -> f32 {
     let h = crate::input::with(|i| i.head).map(|h| h.position.y * crate::body::units());
@@ -484,7 +533,7 @@ pub unsafe fn after_step(ctrl: usize, dt: f32) {
     let d = sub(t, add(p, mul(add(s.sent[0], s.sent[1]), dt)));
     let mut v = mul(d, 0.7 / dt);
     // on a planned way he keeps up with it
-    let top = if s.over.is_some() { cfg::get().vault_speed * 2.5 * u } else { cfg::get().climb_speed * u };
+    let top = if let Some(p) = s.over { if p.dash > 0.0 { p.dash * 2.0 } else { cfg::get().vault_speed * 2.5 * u } } else { cfg::get().climb_speed * u };
     let l = len(v);
     if l > top { v = mul(v, top / l); }
     s.vel = v;

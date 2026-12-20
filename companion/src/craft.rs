@@ -92,6 +92,35 @@ pub unsafe fn price(link: usize, f: impl FnOnce() -> usize) -> usize {
     out
 }
 
+/// The Helsing's bolts: iron ones and explosive ones
+const BOLTS: [u32; 2] = [4, 12];
+/// how many times the game's own batch an item part is made in
+unsafe fn batches(item: usize) -> u32 {
+    let n = cfg::get().bolt_batch.round() as u32;
+    if n <= 1 || !ok_ptr(item) || !ok_ptr(rd(item)) { return 1; }
+    let kind: unsafe extern "system" fn(usize) -> i32 = std::mem::transmute(rd::<usize>(rd::<usize>(item) + 0x380));
+    let k = kind(item);
+    if k >= 0 && BOLTS.contains(&(k as u32)) { n } else { 1 }
+}
+/// How many pieces one go is. The game divides its price by this number and multiplies it by the pieces there is room for,
+/// so a full batch costs what one bolt did, and half a batch half of it.
+pub unsafe fn batch(item: usize, game: u32) -> u32 {
+    let n = batches(item);
+    if n == 1 { return game; }
+    static TOLD: std::sync::Once = std::sync::Once::new();
+    TOLD.call_once(|| log(&format!("[craft] bolts: {} at a time (the game's {game})", game * n)));
+    game * n
+}
+/// What taking a batch apart gives: worked out by the game from its own batch of one, so ten bolts would give ten times the
+/// material one batch cost. Rounded down: what is left of a batch must not pay for itself.
+pub unsafe fn taken_apart(link: usize, f: impl FnOnce() -> usize) -> usize {
+    let o: usize = if ok_ptr(link) && ok_ptr(rd(link)) { rd(rd(link)) } else { 0 };
+    let n = if ok_ptr(o) { let e = o - 0xe0; if kind_of(e).is_some() { batches(e + 0x580) } else { 1 } } else { 1 };
+    let out = f();
+    if n > 1 { for i in 0..3 { let v: i32 = rd(out + i * 4); if v > 0 { wr(out + i * 4, v / n as i32); } } }
+    out
+}
+
 /// what a workbench sells
 const BULLETS: [u32; 9] = [0, 1, 2, 3, 4, 6, 11, 12, 18];
 /// The ammunition he has on him: one entity a kind, also of kinds he has none of.

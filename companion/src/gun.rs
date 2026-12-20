@@ -16,7 +16,7 @@ const ID: P7 = P7 { q: [0.0, 0.0, 0.0, 1.0], p: [0.0; 3] };
 type Compose = unsafe extern "system" fn(*mut P7, *const P7, *const P7) -> *mut P7;
 type Inverse = unsafe extern "system" fn(*mut P7, *const P7) -> *mut P7;
 /// the mod's own pose maths, so the conventions cannot differ
-unsafe fn compose(a: P7, b: P7) -> P7 {
+pub unsafe fn compose(a: P7, b: P7) -> P7 {
     let f: Compose = std::mem::transmute(modv(0x2a04b0));
     let mut o = ID;
     f(&mut o, &a, &b);

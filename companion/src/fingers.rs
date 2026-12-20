@@ -152,6 +152,7 @@ pub unsafe fn after_matrices(locals: usize, mats: usize) {
     if k.locals != locals || !ok_ptr(mats) { return; }
     grips(&k, mats);
     crate::arms::to_hands(&k, mats, pinned());
+    crate::knife::after_matrices(&k, mats);
 }
 /// the hands that are on a surface now
 fn pinned() -> [bool; 2] {
