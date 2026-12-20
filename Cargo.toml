@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["companion"]
+
+[profile.release]
+panic = "abort"
+debug = false
+strip = true

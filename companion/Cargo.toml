@@ -1,0 +1,17 @@
+[package]
+name = "metro_exodus_ultimate"
+version = "0.8.0"
+edition = "2021"
+description = "An add-on for RippeR37's MetroExodusVR 0.9.4: climbing, vaulting, a virtual gunstock and more, all optional"
+authors = ["Nishirasu (RCPrevidi)"]
+license = "Apache-2.0"
+repository = "https://github.com/RCPrevidi/Metro-Exodus-Ultimate"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+openxr-sys = "0.15.0"
+windows = { version = "0.101.0", features = ["Win32_Foundation","Win32_System_LibraryLoader","Win32_System_Memory","Win32_System_Threading"] }
+minhook = "0.9.0"

@@ -1,0 +1,17 @@
+Metro Exodus Ultimate
+Copyright 2026 Nishirasu (RCPrevidi)
+https://github.com/RCPrevidi/Metro-Exodus-Ultimate
+
+Licensed under the Apache License, Version 2.0 (see LICENSE). Section 4(d) of that licence asks anyone who passes this work on, or a work made from it, to keep the notices in this file.
+
+If you include any of this in your own work, please show this credit in its readme or credits: "Includes parts of Metro Exodus Ultimate by Nishirasu (RCPrevidi), https://github.com/RCPrevidi/Metro-Exodus-Ultimate".
+
+Metro Exodus Ultimate is an independent add-on. It is not affiliated with, endorsed by or supported by 4A Games, Deep Silver, Plaion or RippeR37. It contains no code and no files of the game Metro Exodus or of the mod MetroExodusVR. Metro Exodus and its trademarks belong to their owners. MetroExodusVR is by RippeR37: https://github.com/RippeR37/MetroExodusVR
+
+Climbing, the jump, hybrid turning and opening revolvers by the stick are modelled on these two projects, both under the MIT License:
+RDRVR, Copyright (c) 2026 Disonomouss, https://github.com/Disonomouss/RDRVR
+John Unchained, a fork of RDRVR, Copyright (c) 2026 Nishirasu, https://github.com/RCPrevidi/John-Unchained
+
+The DLL contains the MinHook library, Copyright (C) 2009-2017 Tsuda Kageyu, and Hacker Disassembler Engine, Copyright (c) 2008-2009 Vyacheslav Patkov, under the BSD 2-Clause License.
+
+The licence texts of these and of the Rust crates in the DLL are in THIRD-PARTY-LICENSES.txt.

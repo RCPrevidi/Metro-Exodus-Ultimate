@@ -1,0 +1,40 @@
+METRO EXODUS ULTIMATE 0.8
+An add-on for MetroExodusVR 0.9.4 by RippeR37, on Metro Exodus for Steam (build 1.0.0.7).
+The VR mod is RippeR37's work. Please support it: https://ko-fi.com/RippeR37
+
+INSTALL    Put this whole folder into the folder that holds MetroExodusVR.exe.
+START      "Metro Exodus Ultimate.cmd", with your VR software running as usual, not as administrator. It starts version
+           0.9.4 of the mod itself, without the mod's look for updates: a newer mod would make the add-on stand down.
+OFF        Start the mod the normal way. No file of the game or the mod is changed.
+REMOVE     Delete this folder. The extra quick saves are in Saved Games\Metro Exodus VR quick saves.
+SETTINGS   MetroExodusUltimate.ini: save it while playing, it is read again within a second. EVERYTHING is optional, and
+           the first part of it is what changes the balance of the game.
+LOG        MetroExodusUltimate.log (the last start). "standing down" in it = other versions than the ones above.
+
+WHAT IT DOES
+Elbows      your shoulders sit under your eyes, so the elbows bend and the watch comes to you.
+Climbing    hold grip AND trigger on any solid surface with an empty hand: pull yourself along, hand over hand. The grip
+            alone only picks things up. Jump while holding: over the edge if there is one within reach, else a kick up the
+            wall that catches an edge on the way.
+Vaulting    take hold of an edge and pull, down or toward you (30 cm): you go over it, or onto it when it is deep. Running
+            at an edge and jumping does the same. Only your body moves: the game's hand animation is gone.
+Gunstock    let go with the main hand, the gun stays put in the other one: work the bolt with the TRIGGER, grip the handle
+            to take it again.
+Revolvers   the right stick's click opens a revolver or the Ashot and drops the casings. Put the rounds in and flick the
+and Ashot   gun, any way but down, to shut it. That click is not the knife while such a gun is in your hand.
+Turning     a snap turn swings round and eases into place. Leave the mod's menu on SNAP; its snap angle is the step.
+Medpen      left palm up and grip: it is in your hand. The shoulder works as before.
+Holsters    each gives one short buzz, then none until the hand was well away from your body.
+Speed       30 % more everywhere; after 2 s straight ahead it gathers speed up to a full sprint at 5 s, not while aiming.
+Jump        1.2 m, quick down.
+Ammunition  every kind can be made in the backpack, at half the game's price. You can carry twice as much of each.
+Loot        three times the crafting materials and bullets.
+Gunshots    your gun 2.2 times as loud, other people's 1.5 times.
+Bullets     yours fly 3 times as fast.
+Saves       every quick save is also kept as a file of its own, about 12 MB each. The Load page shows the newest three
+            (pencil sign). For an older one set quick_saves_skip and start again. The game's own saves are not touched.
+Crash guard against a crash of mod version 0.9.4 at doors, closing menus and loads, some time after a gun with a scope was used.
+
+More, with all limits:  https://github.com/RCPrevidi/Metro-Exodus-Ultimate
+Licence: Apache 2.0, see LICENSE.txt, NOTICE.txt and THIRD-PARTY-LICENSES.txt. Copyright 2026 Nishirasu (RCPrevidi).
+Not affiliated with 4A Games, Deep Silver, Plaion or RippeR37.
