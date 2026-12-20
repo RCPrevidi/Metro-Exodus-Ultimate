@@ -1,4 +1,4 @@
-METRO EXODUS ULTIMATE 0.8
+METRO EXODUS ULTIMATE 0.8.1
 An add-on for MetroExodusVR 0.9.4 by RippeR37, on Metro Exodus for Steam (build 1.0.0.7).
 The VR mod is RippeR37's work. Please support it: https://ko-fi.com/RippeR37
 
@@ -36,5 +36,5 @@ Saves       every quick save is also kept as a file of its own, about 12 MB each
 Crash guard against a crash of mod version 0.9.4 at doors, closing menus and loads, some time after a gun with a scope was used.
 
 More, with all limits:  https://github.com/RCPrevidi/Metro-Exodus-Ultimate
-Licence: Apache 2.0, see LICENSE.txt, NOTICE.txt and THIRD-PARTY-LICENSES.txt. Copyright 2026 Nishirasu (RCPrevidi).
+Licence: see LICENSE.txt, NOTICE.txt and THIRD-PARTY-LICENSES.txt. Copyright (c) 2026 Nishirasu (RCPrevidi).
 Not affiliated with 4A Games, Deep Silver, Plaion or RippeR37.

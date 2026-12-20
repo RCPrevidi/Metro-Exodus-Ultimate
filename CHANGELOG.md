@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+New licence, see `LICENSE`.
+
+The DLL is the same file as in 0.8, so nothing changes in the game.
+
 ## 0.8
 
 First public version. For MetroExodusVR 0.9.4 on Metro Exodus, Steam build 1.0.0.7.

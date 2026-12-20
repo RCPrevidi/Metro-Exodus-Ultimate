@@ -17,7 +17,7 @@ With any other version of the game or the mod (Epic and GOG included) the add-on
 ## Install, start, switch off, remove
 
 1. Install MetroExodusVR 0.9.4 and start it once the normal way, to see that it runs.
-2. Unzip `Metro-Exodus-Ultimate-0.8.zip` into the folder that holds `MetroExodusVR.exe`. You get a folder `Metro Exodus Ultimate` there.
+2. Unzip `Metro-Exodus-Ultimate-0.8.1.zip` into the folder that holds `MetroExodusVR.exe`. You get a folder `Metro Exodus Ultimate` there.
 3. Start Steam and your VR software as usual, then start `Metro Exodus Ultimate.cmd` in that folder.
 
 **Start file:** it finds the mod by itself, next to it or in your Steam libraries. `"Metro Exodus Ultimate.cmd" /find` only prints what it finds and starts nothing. It starts version 0.9.4 directly and so skips the mod's look for updates, because a newer mod would make the add-on stand down.
@@ -124,7 +124,9 @@ Say what you did, which settings you changed and which headset you use, and atta
 
 ## Licence and credits
 
-Metro Exodus Ultimate is Copyright 2026 Nishirasu (RCPrevidi), under the [Apache License 2.0](LICENSE). You may use it, change it and include it in your own work. The licence asks you to keep the [NOTICE](NOTICE) file with it, and I ask you to show the credit in it in your readme or credits.
+Metro Exodus Ultimate is Copyright (c) 2026 Nishirasu (RCPrevidi). Use it, change it and build on it as you like. The licence is in [LICENSE](LICENSE).
+
+The work of others that this stands on, contains or is modelled on (see also [NOTICE](NOTICE)):
 
 - **[MetroExodusVR](https://github.com/RippeR37/MetroExodusVR)** by RippeR37, the mod all of this stands on. None of its code or files are in here.
 - **[RDRVR](https://github.com/Disonomouss/RDRVR)** by Disonomouss and **[John Unchained](https://github.com/RCPrevidi/John-Unchained)**, my fork of it, both MIT. The climbing rules, the numbers of the jump, hybrid turning and opening guns by the stick are modelled on them.

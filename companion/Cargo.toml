@@ -4,7 +4,7 @@ version = "0.8.0"
 edition = "2021"
 description = "An add-on for RippeR37's MetroExodusVR 0.9.4: climbing, vaulting, a virtual gunstock and more, all optional"
 authors = ["Nishirasu (RCPrevidi)"]
-license = "Apache-2.0"
+license-file = "../LICENSE"
 repository = "https://github.com/RCPrevidi/Metro-Exodus-Ultimate"
 publish = false
 
