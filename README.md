@@ -123,7 +123,7 @@ State of testing: without the guard the scope's list grew to about 400 entries w
 - Other headsets and other VR software than a Quest 3 through Virtual Desktop.
 - The mod's left-handed mode. The medpen gesture is for the left hand and the opening click is on the right stick.
 - The two DLCs.
-- New in 0.9 and tried only with a scripted headset on the desk, not yet on my own head: the dash, ladders by hand, the damage settings, and the Stallion and Sammy. The swap page of the Aurora's own bench I have not seen with those two on it.
+- New in 0.9 and tried only with a scripted headset on the desk, not yet on my own head: the dash, the damage settings, and the Stallion and Sammy. The swap page of the Aurora's own bench I have not seen with those two on it.
 - The knife against people. Only mutants have tasted it.
 - New in 0.9.1: the hit sound (`knife_hit.wav`) has not played yet on my own head.
 - Climbing on moving things.
