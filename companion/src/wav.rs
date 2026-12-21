@@ -48,5 +48,7 @@ pub fn play(name: &'static str, loud: f32) -> bool {
     #[link(name = "winmm")]
     extern "system" { fn PlaySoundA(what: *const u8, module: usize, flags: u32) -> i32; }
     // asynchronous, no default sound, from memory (kept for good, so it may still be playing)
-    unsafe { PlaySoundA(d.as_ptr(), 0, 0x1 | 0x2 | 0x4) != 0 }
+    let ok = unsafe { PlaySoundA(d.as_ptr(), 0, 0x1 | 0x2 | 0x4) != 0 };
+    if cfg::get().log_knife > 0.0 { log(&format!("[sound] {name}{}", if ok { "" } else { ": not played" })); }
+    ok
 }

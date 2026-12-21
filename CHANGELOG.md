@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.1
+
+- The knife is taken only with the hand at the knife itself (`knife_reach`, now 7 cm round it from the handle to the point), not near the belt: it was taken by accident too often.
+- It comes the way it hangs: a hand that takes it thumb up has the point down, a hand turned over has it up. A short press of the trigger turns it over.
+- The dash only while the trigger is held, so a cut alone stays where you are.
+- Your own sounds for the knife: `knife_hit.wav` (a cut into somebody), `knife_draw.wav` (taking it), `knife_flip.wav` (turning it over), `knife_pull.wav` (the hand drawn back quickly after a thrust), beside `knife_swing.wav` and `knife_thrust.wav`. 16 bit WAV files in the add-on's folder. None come with the add-on. `knife_draw_sound` sets the draw sound's loudness.
+- Weapons can be cleaned in the backpack (`backpack_clean = 1`), for the workbench's cost in chemicals.
+- `upper_arm`: the upper arm's length, times the body model's own. Less puts the elbow higher.
+- Vaulting over an edge you hold is now only with the jump (`vault_pull = 0`), so stairs no longer take you over their rail by accident. `vault_pull = 0.3` is the old pull.
+- With `log_knife = 1` the log names each sound as it plays.
+
 ## 0.9
 
 - A knife at the belt, where the throwables were. Either hand takes it, also beside a gun, and the trigger turns it round. The other fist punches.

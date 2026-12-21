@@ -5,7 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $name = 'Metro Exodus Ultimate'
-$version = [regex]::Match([IO.File]::ReadAllText("$root\companion\Cargo.toml"), '(?m)^version = "(\d+\.\d+)').Groups[1].Value
+$version = [regex]::Match([IO.File]::ReadAllText("$root\companion\Cargo.toml"), '(?m)^version = "(\d+\.\d+(\.[1-9]\d*)?)').Groups[1].Value
 
 $cargo = Get-Command cargo -ErrorAction SilentlyContinue
 $cargo = if ($cargo) { $cargo.Source } else { "$env:USERPROFILE\.cargo\bin\cargo.exe" }

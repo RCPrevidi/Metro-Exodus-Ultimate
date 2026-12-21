@@ -1,4 +1,4 @@
-METRO EXODUS ULTIMATE 0.9
+METRO EXODUS ULTIMATE 0.9.1
 An add-on for MetroExodusVR 0.9.4 by RippeR37, on Metro Exodus for Steam (build 1.0.0.7).
 The VR mod is RippeR37's work. Please support it: https://ko-fi.com/RippeR37
 
@@ -17,15 +17,16 @@ Climbing    hold grip AND trigger on any solid surface with an empty hand: pull 
             alone only picks things up. Jump while holding: over the edge if there is one within reach, else a kick up the
             wall that catches an edge on the way.
 Ladders     the grip alone climbs them, hand over hand. The game's own way up is on button X, as the sign says.
-Vaulting    take hold of an edge and pull, down or toward you (30 cm): you go over it, or onto it when it is deep. Running
-            at an edge and jumping does the same. Only your body moves: the game's hand animation is gone.
+Vaulting    hold an edge and jump: you go over it, or onto it when it is deep. Running at an edge and jumping does the
+            same (vault_pull = 0.3: a pull of 30 cm on the edge too). Only your body moves: the game's hand animation is gone.
 Gunstock    let go with the main hand, the gun stays put in the other one: work the bolt with the TRIGGER, grip the handle
             to take it again.
 Revolvers   the right stick's click opens a revolver or the Ashot and drops the casings. Put the rounds in and flick the
 and Ashot   gun, any way but down, to shut it. That click is not the knife while such a gun is in your hand.
 Knife       at the belt, where the throwables were (those are in the backpack). Grip takes it, with either hand, also beside
-            a gun; the trigger turns it point up or point down. A swing takes you a metre toward the enemy, a thrust two, and
-            nothing hurts you meanwhile. The other fist punches.
+            a gun, with the hand at the knife itself. Thumb up takes it point down, the hand turned over point up; a short
+            press of the trigger turns it over. With the trigger held, a swing takes you a metre toward the enemy, a thrust
+            two, and nothing hurts you meanwhile. The other fist punches.
 Turning     a snap turn swings round and eases into place. Leave the mod's menu on SNAP; its snap angle is the step.
 Medpen      left palm up and grip: it is in your hand. The shoulder works as before.
 Holsters    each gives one short buzz, then none until the hand was well away from your body.
@@ -33,6 +34,7 @@ Speed       30 % more everywhere; after 2 s straight ahead it gathers speed up t
 Jump        1.2 m, quick down.
 Ammunition  every kind can be made in the backpack, at half the game's price. You can carry twice as much of each. One craft
             makes ten bolts for the Helsing.
+Cleaning    weapons can be cleaned in the backpack too (Weapons tab, CLEAN), for the workbench's chemicals.
 Loot        three times the crafting materials and bullets.
 Damage      falls, fire and gas take half. What you do to others and they to you can be set too.
 Mutants     that take hold of you wait 4 seconds after they have come near.

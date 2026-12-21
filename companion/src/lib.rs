@@ -107,6 +107,7 @@ detour!(W_STEP, on_step, (c: usize, v: usize, x: f32, g: u32, dt: f32, l: i32, p
 });
 detour!(W_UPDATE, on_update, (p: usize, a: usize, b: usize, c: usize) -> usize, |f| {
     walk::before_update(p);
+    craft::clean_switch();
     ladder::before_update();
     climb::before_update(p);
     extras::before_update(p);

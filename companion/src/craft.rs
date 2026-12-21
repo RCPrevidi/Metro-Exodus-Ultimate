@@ -237,3 +237,36 @@ pub unsafe fn before_fill(row: usize, window: usize) {
     wr(row + 0x252, 0u16);
     log(&format!("[craft] the backpack makes {} kinds of ammunition now, {before} before: {have:?}; {count} entries, {blanks} were blank", have.len()));
 }
+
+/// 6b - weapons are cleaned in the backpack as at a workbench. The weapon page puts CLEAN first on its list only when the
+/// window's shop says it is a workbench (type 4); the backpack's says otherwise. That one comparison is made to always
+/// agree (`cmp eax, eax`); the rest is the game's own: the cost in chemicals, the hold, the Tidyman count.
+/// Asked each frame, written only when the setting changes; nothing is written over bytes that are not the expected ones.
+pub fn clean_switch() {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    // 0 = not looked yet, 1 = the game's, 2 = ours, 3 = the bytes are not what was expected: left alone
+    static NOW: AtomicU8 = AtomicU8::new(0);
+    const GAME: [u8; 3] = [0x83, 0xf8, 0x04];
+    const OURS: [u8; 3] = [0x39, 0xc0, 0x90];
+    let want: u8 = if cfg::get().backpack_clean > 0.0 { 2 } else { 1 };
+    let now = NOW.load(Ordering::Relaxed);
+    if now == want || now == 3 { return; }
+    extern "system" { fn VirtualProtect(a: usize, n: usize, p: u32, old: *mut u32) -> i32; }
+    unsafe {
+        let a = exe(CLEAN_ASK);
+        let has: [u8; 3] = rd(a);
+        let (from, to) = if want == 2 { (GAME, OURS) } else { (OURS, GAME) };
+        if has == to { NOW.store(want, Ordering::Relaxed); return; }
+        if has != from {
+            log(&format!("[clean] the weapon page's check is not what was expected ({has:02x?}): left alone"));
+            NOW.store(3, Ordering::Relaxed);
+            return;
+        }
+        let mut old = 0u32;
+        if VirtualProtect(a, 3, 0x40, &mut old) == 0 { log("[clean] could not open the game's code"); NOW.store(3, Ordering::Relaxed); return; }
+        wr(a, to);
+        VirtualProtect(a, 3, old, &mut old);
+        NOW.store(want, Ordering::Relaxed);
+        log(if want == 2 { "[clean] weapons can be cleaned in the backpack (the Weapons tab, CLEAN)" } else { "[clean] weapons are cleaned at workbenches only, as the game has it" });
+    }
+}

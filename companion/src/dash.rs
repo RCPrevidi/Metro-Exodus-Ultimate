@@ -29,8 +29,12 @@ struct S {
     heard: Option<Instant>,
     /// after whom he goes
     to: usize,
+    /// a thrust whose pull is still to be heard
+    pull: Option<Instant>,
 }
-static ST: Mutex<S> = Mutex::new(S { path: VecDeque::new(), which: None, taken: None, last: None, heard: None, to: 0 });
+static ST: Mutex<S> = Mutex::new(S { path: VecDeque::new(), which: None, taken: None, last: None, heard: None, to: 0, pull: None });
+/// the pull counts so long after the thrust (s): not sooner, so the stab is heard first, and not later
+const PULL: (f32, f32) = (0.3, 1.5);
 fn st() -> std::sync::MutexGuard<'static, S> { ST.lock().unwrap_or_else(|e| e.into_inner()) }
 
 /// the usual formula, for the runtime's own poses (m.rs turns the game's way round)
@@ -71,8 +75,12 @@ fn pose(i: usize, down: bool) -> Option<(V3, V3, V3, V3, V3, V3)> {
     })
 }
 
-/// Once a frame, before the knife looks at what it meets. `held`: the hand that has it, point down?
-pub unsafe fn watch(player: usize, held: Option<(usize, bool)>) {
+/// Did a dash begin after this moment?
+pub fn since(t: Instant) -> bool { st().last.is_some_and(|l| l > t) }
+
+/// Once a frame, before the knife looks at what it meets. `held`: the hand that has it, point down? `armed`: its trigger is
+/// held, and only then does a cut or a thrust dash.
+pub unsafe fn watch(player: usize, held: Option<(usize, bool)>, armed: bool) {
     let c = cfg::get();
     let mut none = motion();
     none.kind = Move::None;
@@ -108,6 +116,11 @@ pub unsafe fn watch(player: usize, held: Option<(usize, bool)>) {
             else if vh >= c.knife_thrust_at && along > 0.75 && dot(way, look) > 0.35 && lp < lh * 1.6 { Move::Thrust }
             else if vp >= c.knife_swing_at && vh >= HAND { Move::Swing }
             else { Move::None };
+        // after a thrust the hand drawn back along the blade: it comes out (once, and only for a while after it)
+        let since = s.pull.map(|t| t.elapsed().as_secs_f32());
+        let back = since.is_some_and(|a| a > PULL.0 && a < PULL.1) && vh >= HAND && along < -0.6;
+        if back || since.is_some_and(|a| a >= PULL.1) { s.pull = None; }
+        if back { knife::sound("knife_pull.wav", 1.0); }
         Motion { kind, hand: vh, point: vp, along, fist }
     };
     *NOW.lock().unwrap_or_else(|e| e.into_inner()) = m;
@@ -118,8 +131,14 @@ pub unsafe fn watch(player: usize, held: Option<(usize, bool)>) {
         if !(m.kind == Move::Swing && l.is_some_and(|x| x.0 == Move::Thrust && x.1.elapsed().as_secs_f32() < 0.45)) { *l = Some((m.kind, now)); }
     }
     let (hear, rested) = { let s = st(); (s.heard.is_none_or(|t| t.elapsed().as_secs_f32() >= 0.35), s.last.is_none_or(|t| t.elapsed().as_secs_f32() >= c.knife_dash_wait)) };
-    if hear { st().heard = Some(now); knife::heard(player, i, m.kind == Move::Thrust); }
-    if rested { go(player, m); }
+    if hear {
+        let mut s = st();
+        s.heard = Some(now);
+        if m.kind == Move::Thrust { s.pull = Some(now); }
+        drop(s);
+        knife::heard(player, i, m.kind == Move::Thrust);
+    }
+    if rested && armed { go(player, m); }
 }
 
 /// may his body be moved now?

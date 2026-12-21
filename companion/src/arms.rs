@@ -16,8 +16,8 @@ struct Arm {
     with: [usize; 2],
 }
 const ARMS: [Arm; 2] = [Arm { upper: 24, fore: 20, hand: 21, with: [207, 209] }, Arm { upper: 49, fore: 45, hand: 46, with: [244, 246] }];
-/// the skeleton's own lengths, game units
-const A: f32 = 0.33;
+/// the skeleton's own lengths, game units (the upper arm times his `upper_arm`)
+const A0: f32 = 0.33;
 const B: f32 = 0.31;
 
 /// a turn that brings unit a onto unit b
@@ -130,6 +130,8 @@ pub unsafe fn attached(thing: usize, at: usize) {
 
 pub unsafe fn to_hands(k: &Skel, mats: usize, on: [bool; 2]) {
     let which = cfg::get().arm_stretch;
+    #[allow(non_snake_case)]
+    let A = A0 * cfg::get().upper_arm;
     MATS.store(mats, std::sync::atomic::Ordering::Relaxed);
     let mat = |b: usize| mats + b * 0x90;
     for (i, arm) in ARMS.iter().enumerate() {

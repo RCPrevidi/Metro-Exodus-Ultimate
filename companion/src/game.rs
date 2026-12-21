@@ -28,6 +28,7 @@ pub const BONES_DONE: usize = 0x154d80; // (bone ids, locals, matrices, count): 
 pub const AMMO_ROW: usize = 0x83c480; // (row, window): lists the ammunition on a crafting page's row
 pub const SHOP_NEW: usize = 0x9826d8; // a shop inventory is made
 pub const SHOP_VT: usize = 0x13c0d20;
+pub const CLEAN_ASK: usize = 0x834593; // in the weapon page's builder: `cmp eax, 4` (the shop is a workbench) puts CLEAN on the page
 pub const SHOP_MAKE: usize = 0x70e6e0; // (first, end): empty entries
 pub const LINK_SET: usize = 0x55690; // (link, what it has, what it gets)
 pub const LINK_LOOK: usize = 0x523d0; // (link): finds its entity

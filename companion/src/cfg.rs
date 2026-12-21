@@ -33,6 +33,8 @@ settings! {
     vest_forward = -0.04, -0.2, 0.3;
     body_blend_seconds = 0.25, 0.0, 2.0;
     arm_stretch = 2.0, 0.0, 2.0;
+    // the upper arm's length, times the model's own (shorter = the elbow sits higher, nearer a shorter real arm's)
+    upper_arm = 1.0, 0.6, 1.3;
     // 2 climbing: how near a surface the palm must be (m), how fast he is pulled (m/s), the ledges the jump climbs over
     climb = 1.0, 0.0, 1.0;
     climb_trigger = 1.0, 0.0, 1.0;
@@ -47,7 +49,7 @@ settings! {
     wall_kick_height = 1.8, 0.2, 4.0;
     // getting over an edge: the body alone (0 = the game's own vault, with its hands)
     vault = 1.0, 0.0, 1.0;
-    vault_pull = 0.30, 0.0, 1.0;
+    vault_pull = 0.0, 0.0, 1.0;
     vault_speed = 2.6, 0.5, 8.0;
     vault_depth = 0.6, 0.0, 1.5;
     // 3 the gun keeps its place when the main hand lets go of a two-handed hold
@@ -68,6 +70,8 @@ settings! {
     craft_ammo = 1.0, 0.0, 2.0;
     ammo_cost = 0.5, 0.0, 10.0;
     ammo_capacity = 2.0, 1.0, 20.0;
+    // 6b weapons cleaned in the backpack too, as at a workbench (its CLEAN, its cost in chemicals)
+    backpack_clean = 1.0, 0.0, 1.0;
     // 17 bolts for the Helsing made by so many at a time, for the price of one (1 = the game's own)
     bolt_batch = 10.0, 1.0, 50.0;
     // 7 loot: times the game's own
@@ -85,10 +89,10 @@ settings! {
     hybrid_turn_ease = 15.0, 1.0, 45.0;
     // 14 the mod's crash after a gun with a scope was used: its list of the scope's textures is never emptied
     mend_lists = 1.0, 0.0, 1.0;
-    // 15 the knife: how near a hand must be to take it (m), how long a turn takes (s); the least speed of a cut and of the
+    // 15 the knife: how near a hand must be to its blade to take it (m, a cylinder round the knife), how long a turn takes (s); the least speed of a cut and of the
     // fist (m/s), how soon the same one can be hit again (s); damage of each (1 = a mutant's whole health), push of the fist
     knife = 1.0, 0.0, 1.0;
-    knife_reach = 0.18, 0.05, 0.6;
+    knife_reach = 0.07, 0.02, 0.3;
     knife_flesh = 0.18, 0.02, 0.4;
     knife_turn = 0.16, 0.02, 1.0;
     knife_speed = 0.8, 0.1, 10.0;
@@ -112,6 +116,8 @@ settings! {
     knife_swing_at = 3.0, 0.5, 20.0;
     knife_thrust_at = 1.5, 0.3, 10.0;
     knife_sound = 1.0, 0.0, 4.0;
+    // the draw sound's loudness on top of knife_sound
+    knife_draw_sound = 0.3, 0.0, 4.0;
     // 20 ladders by hand: the grip alone climbs them, the game's own way is on X
     ladders = 1.0, 0.0, 1.0;
     // 21 the Stallion and Sammy at the Aurora's workbench

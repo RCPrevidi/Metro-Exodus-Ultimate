@@ -15,6 +15,9 @@ const MOVED: [usize; 4] = [3, 28, UPPER_L, UPPER_R];
 const UPPER_L: usize = 24;
 const UPPER_R: usize = 49;
 const ARM: f32 = 0.64; // 0.33 + 0.31, the skeleton's own
+const UPPER: f32 = 0.33;
+/// the arm's length with his upper arm (game units)
+pub fn arm() -> f32 { ARM - UPPER + UPPER * cfg::get().upper_arm }
 
 struct S {
     at: [usize; 4],
@@ -23,8 +26,10 @@ struct S {
     blend: f32,
     last: Option<Instant>,
     logged: Option<Instant>,
+    /// the bones that hang right on an upper arm (the elbow's way), their places as the animation left them and as written
+    near: Vec<(usize, V3, V3)>,
 }
-static ST: Mutex<S> = Mutex::new(S { at: [0; 4], base: [[0.0; 3]; 4], wrote: [[0.0; 3]; 4], blend: 0.0, last: None, logged: None });
+static ST: Mutex<S> = Mutex::new(S { at: [0; 4], base: [[0.0; 3]; 4], wrote: [[0.0; 3]; 4], blend: 0.0, last: None, logged: None, near: Vec::new() });
 
 /// real metres -> game units, as the mod has it for the player's world scale setting
 pub fn units() -> f32 {
@@ -49,6 +54,9 @@ pub unsafe fn before_arms(pose: usize) {
         }
     }
     s.at = [0; 4];
+    for (a, base, wrote) in std::mem::take(&mut s.near) {
+        if rd::<V3>(a + 0x10) == wrote { wr(a + 0x10, base); }
+    }
     leak_fix(&k);
 
     let dt = s.last.map(|t| t.elapsed().as_secs_f32()).unwrap_or(0.0).min(0.1);
@@ -92,26 +100,43 @@ pub unsafe fn before_arms(pose: usize) {
         wr(at[i] + 0x10, s.wrote[i]);
     }
     s.at = at;
+    // a shorter upper arm: what hangs right on it (the elbow, the twist bones) comes nearer the shoulder, before the mod
+    // and the engine solve the arm, so the elbow bends where a shorter real arm's would
+    let f = 1.0 + (c.upper_arm - 1.0) * s.blend;
+    if (f - 1.0).abs() > 0.001 {
+        for up in [UPPER_L, UPPER_R] {
+            for b in k.under(up).into_iter().filter(|b| k.parent(*b) == Some(up)) {
+                let Some(a) = k.local(b) else { continue };
+                let base: V3 = rd(a + 0x10);
+                let wrote = mul(base, f);
+                wr(a + 0x10, wrote);
+                s.near.push((a, base, wrote));
+            }
+        }
+    }
     if c.log_body > 0.0 && s.logged.map_or(true, |t| t.elapsed().as_secs_f32() > 1.0) {
         s.logged = Some(Instant::now());
-        let far = |i: u16, sh: V3| k.target(i).map(|t| len(sub(to_model(&e, t.1), add(sh, d))) / ARM).unwrap_or(-1.0);
+        let far = |i: u16, sh: V3| k.target(i).map(|t| len(sub(to_model(&e, t.1), add(sh, d))) / arm()).unwrap_or(-1.0);
         crate::log(&format!("[body] eye {eye:.3?} shoulders were {have:.3?}, moved by {d:.3?}; hand / arm length: left {:.2} right {:.2}", far(2, l.p), far(3, r.p)));
     }
 }
 
 /// The mod reads the arms' reach from the skeleton at every level load, after it has itself written reach + 0.25 m
-/// there: 0.64, 0.89, 1.14 ... Put its base back to the arm's own length.
+/// there: 0.64, 0.89, 1.14 ... Put its base back to the arm's own length (with his upper arm).
 unsafe fn leak_fix(k: &Skel) {
+    let arm = arm();
     for (side, chain) in [(0usize, 2usize), (1, 3)] {
         let a = modv(SKEL) + side * 0x318 + 0x158;
         let have: f32 = rd(a);
-        if have > ARM + 0.01 && have < 3.0 {
-            wr(a, ARM);
+        // (at the model's own length only the leak, as before; a shorter arm also brings the reach down)
+        let off = if cfg::get().upper_arm < 0.999 { (have - arm).abs() > 0.01 && have > 0.3 } else { have > arm + 0.01 };
+        if off && have < 3.0 {
+            wr(a, arm);
             if let Some(c) = k.chain_rec(chain) {
                 let now: f32 = rd(c + 0x24);
-                wr(c + 0x24, (now - (have - ARM)).max(ARM));
+                wr(c + 0x24, (now - (have - arm)).max(arm));
             }
-            crate::log(&format!("[body] arm {side}: the mod had taken {have:.2} m for the arm's reach; back to {ARM}"));
+            crate::log(&format!("[body] arm {side}: the mod had taken {have:.2} m for the arm's reach; now {arm:.2}"));
         }
     }
 }

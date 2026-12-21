@@ -17,7 +17,7 @@ With any other version of the game or the mod (Epic and GOG included) the add-on
 ## Install, start, switch off, remove
 
 1. Install MetroExodusVR 0.9.4 and start it once the normal way, to see that it runs.
-2. Unzip `Metro-Exodus-Ultimate-0.9.zip` into the folder that holds `MetroExodusVR.exe`. You get a folder `Metro Exodus Ultimate` there.
+2. Unzip `Metro-Exodus-Ultimate-0.9.1.zip` into the folder that holds `MetroExodusVR.exe`. You get a folder `Metro Exodus Ultimate` there.
 3. Start Steam and your VR software as usual, then start `Metro Exodus Ultimate.cmd` in that folder.
 
 **Start file:** it finds the mod by itself, next to it or in your Steam libraries. `"Metro Exodus Ultimate.cmd" /find` only prints what it finds and starts nothing. It starts version 0.9.4 directly and so skips the mod's look for updates, because a newer mod would make the add-on stand down.
@@ -43,6 +43,7 @@ They are my taste, not a recommendation. Set them to the last column and the gam
 | Ammunition is cheaper to make | `ammo_cost` | half (0.5) | `1` |
 | Every kind of ammunition can be made in the backpack, not only steel balls and arrows | `craft_ammo` | 1 (on) | `0` |
 | One craft makes more bolts for the Helsing, for the price of one | `bolt_batch` | 10 | `1` |
+| Weapons can be cleaned in the backpack too (Weapons tab, CLEAN), for the workbench's cost in chemicals | `backpack_clean` | 1 (on) | `0` |
 | Falls, fire, gas and your own grenades hurt you less | `damage_world` | half (0.5) | `1` |
 | What creatures and people do to you | `damage_enemies` | 1 (off) | `1` |
 | What you do to others | `damage_dealt` | 1 (off) | `1` |
@@ -64,6 +65,7 @@ ammo_capacity = 1
 ammo_cost = 1
 craft_ammo = 0
 bolt_batch = 1
+backpack_clean = 0
 damage_world = 1
 grab_wait = 0
 bullet_speed = 1
@@ -80,12 +82,13 @@ jump_height = 0
 | What it does | Setting | Default | As in the plain mod |
 |---|---|---|---|
 | **Elbows.** The shoulders sit under your eyes, so the elbows bend and the watch comes to you | `body` | 1 (on) | `0` |
+| The upper arm's length, times the body model's own. Less puts the elbow higher, if it hangs at your belt | `upper_arm` | 1 | `1` |
 | **Climbing.** Hold grip and trigger on any solid surface with an empty hand and pull yourself along, hand over hand. Jump while holding: over an edge within reach, else a kick up the wall | `climb` | 1 (on) | `0` |
 | **Ladders.** The grip alone climbs them, hand over hand like a wall. The game's own way up is on button X, as the sign beside the ladder says | `ladders` | 1 (on) | `0` |
 | The arm stretches with a climbing hand, and the watch stays on it | `arm_stretch` | 2 (both arms) | `0` |
-| **Vaulting.** Hold an edge and pull, or run at it and jump: you go over it or onto it. Only your body moves, without the game's hand animation | `vault` | 1 (on) | `0` |
-| **Knife.** It hangs at your belt, where the throwables were; those stay in the backpack. Grip takes it, with either hand, also beside a gun. The trigger turns it point up or point down. It cuts where the blade goes, and the other fist punches | `knife` | 1 (on) | `0` |
-| **The knife's dash.** A swing takes you a metre forward, a thrust two, toward the enemy ahead if there is one. Nothing hurts you on the way and for half a second after it, and there is a second between two | `knife_dash`, `knife_dash_thrust` | 1 m, 2 m | `0`, `0` |
+| **Vaulting.** Hold an edge and jump, or run at it and jump: you go over it or onto it. Only your body moves, without the game's hand animation. `vault_pull = 0.3` lets a pull of 30 cm on the edge do it too | `vault` | 1 (on) | `0` |
+| **Knife.** It hangs at your belt, where the throwables were; those stay in the backpack. Grip takes it, with either hand, also beside a gun, when the hand is at the knife itself. It comes the way it hangs: thumb up, point down; the hand turned over, point up. A short press of the trigger turns it over. It cuts where the blade goes, and the other fist punches | `knife` | 1 (on) | `0` |
+| **The knife's dash.** With the trigger held, a swing takes you a metre forward, a thrust two, toward the enemy ahead if there is one. Nothing hurts you on the way and for half a second after it, and there is a second between two | `knife_dash`, `knife_dash_thrust` | 1 m, 2 m | `0`, `0` |
 | **Gunstock.** Let go with the main hand and a two-handed gun stays put, so that hand is free for the bolt | `gunstock` | 1 (on) | `0` |
 | **Revolvers and the Ashot.** A click of the right stick opens the gun and the casings fall out, a light flick shuts it | `click_opens` | 1 (on) | `0` |
 | **Medpen.** Left palm up and grip, and it is in your hand. The shoulder works as before | `medpen_palm` | 50 degrees | `0` |
@@ -122,6 +125,7 @@ State of testing: without the guard the scope's list grew to about 400 entries w
 - The two DLCs.
 - New in 0.9 and tried only with a scripted headset on the desk, not yet on my own head: the dash, ladders by hand, the damage settings, and the Stallion and Sammy. The swap page of the Aurora's own bench I have not seen with those two on it.
 - The knife against people. Only mutants have tasted it.
+- New in 0.9.1: the hit sound (`knife_hit.wav`) has not played yet on my own head.
 - Climbing on moving things.
 - Whether faster bullets do more damage. I found nothing in the game that says so.
 - What the plain game does with a save that holds more ammunition than it lets you carry.
@@ -134,7 +138,7 @@ You need [Rust](https://rustup.rs) with the MSVC toolchain and the Visual Studio
 powershell -NoProfile -ExecutionPolicy Bypass -File package.ps1
 ```
 
-That builds the DLL and makes `dist\Metro-Exodus-Ultimate-0.9.zip`. `cargo build --release` alone builds only the DLL. The add-on is an OpenXR API layer: it sits between the mod and the VR software and hooks functions of the game and the mod in memory. The addresses are in `companion/src/game.rs`, and the version check that guards them is in the same file.
+That builds the DLL and makes `dist\Metro-Exodus-Ultimate-0.9.1.zip`. `cargo build --release` alone builds only the DLL. The add-on is an OpenXR API layer: it sits between the mod and the VR software and hooks functions of the game and the mod in memory. The addresses are in `companion/src/game.rs`, and the version check that guards them is in the same file.
 
 ## Reporting a problem
 

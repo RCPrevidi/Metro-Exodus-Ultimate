@@ -1,6 +1,8 @@
 //! 15: the knife. It hangs at his belt, point down, where the mod had the throwables (they stay in the backpack). Either
 //! hand takes it with the grip, also beside a gun in the other one, and has it until the grip is let go; then it is back at
-//! the belt. The trigger turns it over in the fist: point up, or point down for a stab from above.
+//! the belt. It comes into the hand the way it hangs: a fist that takes it thumb up has it point down, a fist turned over
+//! has it point up. A short press of the trigger turns it over in the fist; the trigger held longer lets a cut or a thrust
+//! dash (and turns nothing).
 //!
 //! What it does to others is the game's own blow (a very short bullet: damage, blood and sound come with it), only not from
 //! his eyes but from the blade: three points along it are followed through the physics scene, and where one meets somebody
@@ -28,6 +30,8 @@ const BAG: usize = 0xe84ec6;
 unsafe fn bag() -> bool { rd::<u8>(modv(BAG)) != 0 }
 /// is the knife's object worn in this frame?
 static WORN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// a press of the trigger shorter than this turns the knife over (seconds)
+const TAP: f32 = 0.25;
 /// the blade on the model's own z axis: the end of the handle, the guard, the point (game units)
 const BLADE: [f32; 3] = [-0.077, 0.10, 0.295];
 
@@ -40,14 +44,16 @@ struct S {
     /// how far it is turned, degrees round the model's x axis: -90 up, 90 down
     turn: f32,
     trigger: bool,
-    /// its handle at the belt, as last drawn
-    belt: Option<(V3, Instant)>,
+    /// when the trigger went down; None = not to be counted (it was held when the knife was taken)
+    pressed: Option<Instant>,
+    /// the knife at the belt, as last drawn: the end of its handle and its point, in the world
+    belt: Option<([V3; 2], Instant)>,
     /// guard, middle, point and fist in the last frame, with his feet
     was: Option<([V3; 4], V3, Instant)>,
     /// who was struck last, and when
     struck: Vec<(usize, Instant)>,
 }
-static ST: Mutex<S> = Mutex::new(S { hand: None, number: None, down: false, turn: -90.0, trigger: false, belt: None, was: None, struck: Vec::new() });
+static ST: Mutex<S> = Mutex::new(S { hand: None, number: None, down: false, turn: -90.0, trigger: false, pressed: None, belt: None, was: None, struck: Vec::new() });
 fn st() -> std::sync::MutexGuard<'static, S> { ST.lock().unwrap_or_else(|e| e.into_inner()) }
 
 fn on() -> bool { cfg::get().knife > 0.0 }
@@ -209,10 +215,11 @@ pub unsafe fn order(o: usize, n: usize) {
     } else if rd::<u8>(o + 0x1b4) != 0 {
         let body: usize = rd(o + 0x148);
         if !alive(body + 0x100, 0x40) { return; }
-        let (e, p): ([[f32; 4]; 4], V3) = (rd(body + 0x100), rd(o + 0x198));
-        let w = |j: usize| e[0][j] * p[0] + e[1][j] * p[1] + e[2][j] * p[2] + e[3][j];
-        let w = [w(0), w(1), w(2)];
-        if fin(w) && !bag() { st().belt = Some((w, Instant::now())); }
+        let (e, p): ([[f32; 4]; 4], P7) = (rd(body + 0x100), rd(o + 0x198));
+        let w = |a: V3| { let w = |j: usize| e[0][j] * a[0] + e[1][j] * a[1] + e[2][j] * a[2] + e[3][j]; [w(0), w(1), w(2)] };
+        let z = if trench_shows() { TRENCH_BLADE } else { BLADE };
+        let ends = [w(add(p.p, rot(p.q, [0.0, 0.0, z[0]]))), w(add(p.p, rot(p.q, [0.0, 0.0, z[2]])))];
+        if ends.iter().all(|a| fin(*a)) && !bag() { st().belt = Some((ends, Instant::now())); }
         wr(o + 0x198, fitted(rd::<P7>(o + 0x198)));
     }
 }
@@ -269,21 +276,41 @@ pub unsafe fn takes(i: usize) -> bool {
     let mut s = st();
     if s.hand.is_some() { return s.hand == Some(i); }
     if bag() { return false; }
-    let Some((at, t)) = s.belt else { return false };
+    let Some(([a, b], t)) = s.belt else { return false };
     let Some((p, _, raw, _)) = climb::hand(i) else { return false };
     let u = crate::body::units();
-    let d = len(sub(p, at)).min(len(sub(raw, at))) / u;
-    if cfg::get().log_knife > 0.0 { let o = mul(sub(at, p), 1.0 / u); log(&format!("[knife] a grip {d:.2} m from it; it is {o:.2?} from the hand")); }
-    if t.elapsed().as_secs_f32() > 0.5 || d > cfg::get().knife_reach || item().is_none() { return false; }
+    // A cylinder round the knife, from the end of its handle to its point: the hand must be at the knife itself.
+    let (d, along) = [p, raw].map(|h| inside(h, a, b)).into_iter().min_by(|x, y| x.0.total_cmp(&y.0)).unwrap();
+    let d = d / u;
+    if cfg::get().log_knife > 0.0 { log(&format!("[knife] a grip {d:.2} m from its blade, at {:.0}% of its length", along * 100.0)); }
+    if t.elapsed().as_secs_f32() > 0.5 || d > cfg::get().knife_reach || !(0.0..=1.0).contains(&along) || item().is_none() { return false; }
+    // It comes the way it hangs: is the point at the belt where the fist's point-up side is, or the other way? A fist held
+    // level says little: then the controller's face decides (face up = point down, as a thumb-up fist on a hanging knife).
+    let Some(up) = pose(i, -90.0).map(|h| rot(h.q, [0.0, 0.0, 1.0])) else { return false };
+    let k = dot(up, mul(sub(b, a), 1.0 / len(sub(b, a)).max(1e-6)));
+    let face = input::with(|x| x.grip[i].map(|g| unrot([g.orientation.x, g.orientation.y, g.orientation.z, g.orientation.w], [0.0, 1.0, 0.0])[1]));
     s.hand = Some(i);
-    s.down = false;
-    s.turn = -90.0;
+    s.down = if k.abs() > 0.3 { k < 0.0 } else { face.unwrap_or(1.0) >= 0.0 };
+    s.turn = if s.down { 90.0 } else { -90.0 };
     s.was = None;
     s.trigger = true; // (a trigger already pulled does not turn it)
-    log(&format!("[knife] in the {} hand, {d:.2} m from its place at the belt", ["left", "right"][i]));
+    s.pressed = None;
+    log(&format!("[knife] in the {} hand, point {}, {d:.2} m from its blade (fist along it {k:.2}, face up {:.2})", ["left", "right"][i], if s.down { "down" } else { "up" }, face.unwrap_or(0.0)));
     drop(s);
     input::pulse(i, 0.4, 40);
+    sound("knife_draw.wav", cfg::get().knife_draw_sound);
     true
+}
+/// How far a point is from the line a-b, and where along it (0 = at a, 1 = at b).
+fn inside(h: V3, a: V3, b: V3) -> (f32, f32) {
+    let d = sub(b, a);
+    let t = dot(sub(h, a), d) / dot(d, d).max(1e-9);
+    (len(sub(h, add(a, mul(d, t)))), t)
+}
+/// One of his own sound files beside this DLL, if it is there (the game has none for these); `k` on top of knife_sound.
+pub fn sound(name: &'static str, k: f32) {
+    let loud = cfg::get().knife_sound * k;
+    if loud > 0.0 { crate::wav::play(name, loud); }
 }
 
 /// Once a frame, before the player's own update.
@@ -293,8 +320,8 @@ pub unsafe fn before_update(player: usize) {
     if k.entity != player { return; }
     models();
     if cfg::get().log_knife > 1.0 { around(player); }
-    let held = { let s = st(); s.hand.filter(|_| s.turn == if s.down { 90.0 } else { -90.0 }).map(|i| (i, s.down)) };
-    dash::watch(player, held);
+    let (held, armed) = { let s = st(); (s.hand.filter(|_| s.turn == if s.down { 90.0 } else { -90.0 }).map(|i| (i, s.down)), s.trigger) };
+    dash::watch(player, held, armed);
     if let Some(who) = damage::blade_waits() { again(player, who); }
     let (sq, tr) = input::with(|i| (i.squeeze, i.trigger));
     let Some(i) = st().hand else { return };
@@ -305,9 +332,19 @@ pub unsafe fn before_update(player: usize) {
         log("[knife] back at the belt");
         return;
     }
-    // the trigger turns it over
+    // A short press turns it over, when the trigger is let go; held longer it lets cuts and thrusts dash and turns nothing.
+    // (A trigger held when it was taken counts only once it has been let go.)
     let t = if s.trigger { tr[i] > 0.35 } else { tr[i] > 0.6 };
-    if t && !s.trigger { s.down = !s.down; log(&format!("[knife] point {}", if s.down { "down" } else { "up" })); }
+    if t && !s.trigger { s.pressed = Some(Instant::now()); }
+    if !t && s.trigger {
+        let short = s.pressed.is_some_and(|p| p.elapsed().as_secs_f32() < TAP && !dash::since(p));
+        if short {
+            s.down = !s.down;
+            log(&format!("[knife] turned over: point {}", if s.down { "down" } else { "up" }));
+            sound("knife_flip.wav", 1.0);
+        }
+        s.pressed = None;
+    }
     s.trigger = t;
     let now = Instant::now();
     let dt = s.was.map_or(0.0125, |w| (now - w.2).as_secs_f32()).clamp(0.001, 0.1);
@@ -330,6 +367,7 @@ pub unsafe fn before_update(player: usize) {
     if let Some((who, b)) = strike(player, &old, &pts, sub(feet, from), dt, rot(p.q, [0.0, 0.0, 1.0]), climb::hand(i).map_or(p.p, |h| h.2), &struck) {
         st().struck.push((who, now));
         if grabs::is_one(who) { damage::blade(who, b.power); }
+        if b.cut { *HIT.lock().unwrap_or_else(|e| e.into_inner()) = Some(now); sound("knife_hit.wav", 1.0); }
         blow(player, &b);
         input::pulse(i, b.feel, 60);
     }
@@ -345,6 +383,8 @@ struct Blow {
     power: f32,
     push: f32,
     feel: f32,
+    /// a cut into a body (not a thrust, not the knuckles, not a thing): knife_hit.wav
+    cut: bool,
 }
 /// from a point to a line between two others
 fn apart(p: V3, a: V3, b: V3) -> f32 {
@@ -375,7 +415,7 @@ unsafe fn strike(player: usize, old: &[V3; 4], now: &[V3; 4], walked: V3, dt: f3
             let along = mul(way, 1.0 / len(way).max(1e-3));
             log(&format!("[knife] {kind} (hand {:.1} m/s, point {:.1}) into {e:x}, {:.2} m beside its bone, {:.2} m from him", m.hand, m.point, d / u, len(way) / u));
             let back = (0.7 * u).min(len(way));
-            return Some((e, Blow { from: sub(at, mul(along, back)), along, far: back + 0.25 * u, power, push: 1.0, feel }));
+            return Some((e, Blow { from: sub(at, mul(along, back)), along, far: back + 0.25 * u, power, push: 1.0, feel, cut: meant != dash::Move::Thrust }));
         }
     }
     for n in if punch { [3, 2, 1, 0] } else { [2, 1, 0, 3] } {
@@ -424,7 +464,7 @@ unsafe fn strike(player: usize, old: &[V3; 4], now: &[V3; 4], walked: V3, dt: f3
         let along = if kind == "thrust" { blade } else { dir };
         // (a line that begins inside a body does not meet it: from well outside, through the bone)
         let back = if body { 0.7 } else { 0.22 } * u;
-        return Some((hit, Blow { from: sub(at, mul(along, back)), along, far: back + 0.25 * u, power, push, feel }));
+        return Some((hit, Blow { from: sub(at, mul(along, back)), along, far: back + 0.25 * u, power, push, feel, cut: body && kind == "slash" }));
     }
     None
 }
@@ -440,7 +480,7 @@ unsafe fn again(player: usize, who: usize) {
     let l = len(way);
     if l < 0.05 || l > 3.0 * u { return; }
     if cfg::get().log_knife > 0.0 { log(&format!("[knife] the blow met nothing: again, at its middle, {:.2} m away", l / u)); }
-    blow(player, &Blow { from, along: mul(way, 1.0 / l), far: l + 0.6 * u, power: 0.0, push: 1.0, feel: 0.0 });
+    blow(player, &Blow { from, along: mul(way, 1.0 / l), far: l + 0.6 * u, power: 0.0, push: 1.0, feel: 0.0, cut: false });
 }
 
 thread_local! { static BLOW: Cell<Option<(V3, V3, f32, f32)>> = const { Cell::new(None) }; }
@@ -494,10 +534,13 @@ unsafe fn around(player: usize) {
 // ---------------------------------------------------------------- to hear
 /// the game's own sounds of something sharp going through the air
 const SWINGS: [&str; 4] = ["monsters\\arahnid\\arahnid_swing1", "monsters\\arahnid\\arahnid_swing2", "monsters\\arahnid\\arahnid_swing3", "monsters\\arahnid\\arahnid_swing4"];
+/// When the last cut into a body was heard: a swing heard just after it would stop its sound (one of his files plays at a time).
+static HIT: Mutex<Option<Instant>> = Mutex::new(None);
 /// A swing or a thrust begins. A file of his own (knife_swing.wav, knife_thrust.wav beside this DLL) comes before the game's.
 pub unsafe fn heard(player: usize, hand: usize, thrust: bool) {
     let loud = cfg::get().knife_sound;
     if loud <= 0.0 { return; }
+    if HIT.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t.elapsed().as_secs_f32() < 0.45) { return; }
     if crate::wav::play(if thrust { "knife_thrust.wav" } else { "knife_swing.wav" }, loud) { return; }
     static TURN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let text = SWINGS[TURN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % SWINGS.len()];
