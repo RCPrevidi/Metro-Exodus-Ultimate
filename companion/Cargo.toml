@@ -1,6 +1,6 @@
 [package]
 name = "metro_exodus_ultimate"
-version = "0.9.1"
+version = "0.9.2"
 edition = "2021"
 description = "An add-on for RippeR37's MetroExodusVR 0.9.4: climbing, vaulting, a virtual gunstock and more, all optional"
 authors = ["Nishirasu (RCPrevidi)"]

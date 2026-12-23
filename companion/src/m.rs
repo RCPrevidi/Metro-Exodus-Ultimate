@@ -1,5 +1,3 @@
-//! Small maths in the game's own convention: a bone's quaternion (x y z w) turns a vector as the CONJUGATE of the usual
-//! formula (checked against the arm lengths), so everything here goes through `rot`.
 pub type V3 = [f32; 3];
 pub type Q = [f32; 4];
 pub fn add(a: V3, b: V3) -> V3 { [a[0] + b[0], a[1] + b[1], a[2] + b[2]] }
@@ -15,9 +13,7 @@ fn r(q: Q, v: V3) -> V3 {
     add(add(v, mul(t, q[3])), cross(u, t))
 }
 pub fn conj(q: Q) -> Q { [-q[0], -q[1], -q[2], q[3]] }
-/// bone space -> parent space
 pub fn rot(q: Q, v: V3) -> V3 { r(conj(q), v) }
-/// parent space -> bone space
 pub fn unrot(q: Q, v: V3) -> V3 { r(q, v) }
 fn qm(a: Q, b: Q) -> Q {
     [
@@ -27,5 +23,4 @@ fn qm(a: Q, b: Q) -> Q {
         a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
     ]
 }
-/// parent * child, both in the game's convention
 pub fn chain(p: Q, c: Q) -> Q { conj(qm(conj(p), conj(c))) }

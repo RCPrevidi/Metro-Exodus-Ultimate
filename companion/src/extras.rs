@@ -1,15 +1,11 @@
-//! 7 - more loot: a table of the game's own, looked at once a second, changed only when it is exactly what it should be.
 use crate::{cfg, craft::readable, game::*, log};
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// the loot factors in a difficulty level's record, 128 = 1: everything without one of its own (bullets), chemicals, metal,
-/// the bullets in a weapon found
 const FACTORS: [usize; 4] = [0x0c, 0x10, 0x14, 0x16];
 struct S {
     at: Option<Instant>,
     table: usize,
-    /// the game's own values, and what stands there now
     own: Vec<[u16; 4]>,
     put: Vec<[u16; 4]>,
     said: &'static str,
@@ -32,7 +28,6 @@ unsafe fn loot(s: &mut S) -> Result<(), &'static str> {
     if n == 0 || n > 16 || level as u16 >= n || !readable(table, n as usize * 0x40) { return Err("the difficulty table is not as expected"); }
     let now: Vec<[u16; 4]> = (0..n as usize).map(|k| FACTORS.map(|o| rd(table + k * 0x40 + o))).collect();
     if s.table != table || now != s.put {
-        // first seen, or read in again by the game: these are its own
         if now.iter().flatten().any(|v| *v > 128 * 16) { return Err("loot factors out of range"); }
         s.table = table;
         s.own = now.clone();

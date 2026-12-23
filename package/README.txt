@@ -1,4 +1,4 @@
-METRO EXODUS ULTIMATE 0.9.1
+METRO EXODUS ULTIMATE 0.9.2
 An add-on for MetroExodusVR 0.9.4 by RippeR37, on Metro Exodus for Steam (build 1.0.0.7).
 The VR mod is RippeR37's work. Please support it: https://ko-fi.com/RippeR37
 
@@ -10,6 +10,8 @@ REMOVE     Delete this folder. The extra quick saves are in Saved Games\Metro Ex
 SETTINGS   MetroExodusUltimate.ini: save it while playing, it is read again within a second. EVERYTHING is optional, and
            the first part of it is what changes the balance of the game.
 LOG        MetroExodusUltimate.log (the last start). "standing down" in it = other versions than the ones above.
+SOUNDS     knife_*.wav: the knife's sounds, from Pixabay (makers in CREDITS.txt). Your own 16 bit WAV under the same
+           name takes the place of one.
 
 WHAT IT DOES
 Elbows      your shoulders sit under your eyes, so the elbows bend and the watch comes to you.

@@ -1,11 +1,3 @@
-//! 11: every quick save is a save of its own.
-//!
-//! The game has one file for quick saves and overwrites it. It goes on doing so (the newest is always where the game
-//! without the add-on finds it), and each one is also kept as a file of its own in `Saved Games\Metro Exodus VR quick saves`.
-//! The Load page has six rows: three autosaves, the quick save and one quick save for each DLC. With Steam running the
-//! game reads all of them through Steam's storage, so for a DLC row that has no save the answer is a kept one: the two
-//! quick saves before the newest. A real DLC save always wins. Nothing here writes to, changes or deletes a save of the
-//! game's: its own calls go through as they are. The kept ones never go to Steam (100 MB for this game, 12 MB each).
 use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
 use std::path::PathBuf;
@@ -19,7 +11,6 @@ const STOCK: &str = "m3_quick_save";
 const ROWS: [&str; 2] = ["m3_quick_save_dlc1", "m3_quick_save_dlc2"];
 
 static STEAM: AtomicUsize = AtomicUsize::new(0);
-/// Steam's own functions, by their place in its table (interface version 014)
 static OLD: [AtomicUsize; 20] = [const { AtomicUsize::new(0) }; 20];
 const WRITE: usize = 0;
 const READ: usize = 1;
@@ -31,22 +22,17 @@ const SIZE: usize = 15;
 const TIME: usize = 16;
 
 struct S {
-    /// what the two rows show now
     rows: [Option<PathBuf>; 2],
-    /// the last one read: the game asks for it several times
     last: Option<(PathBuf, std::sync::Arc<Vec<u8>>)>,
     off: HashMap<String, bool>,
 }
 static ST: Mutex<Option<S>> = Mutex::new(None);
-/// the rows changed since the game made its list
 static NEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn folder() -> Option<PathBuf> {
-    // tests keep theirs elsewhere
     if let Some(t) = std::env::var_os("METROVR_QUICK_SAVES") { return Some(t.into()); }
     Some(PathBuf::from(std::env::var_os("USERPROFILE")?).join("Saved Games").join("Metro Exodus VR quick saves"))
 }
-/// the kept ones, the newest first (their names carry the time)
 fn kept() -> Vec<PathBuf> {
     let Some(d) = folder() else { return vec![] };
     let mut v: Vec<PathBuf> = std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path())
@@ -60,7 +46,6 @@ fn same_start(p: &PathBuf, head: &[u8], size: u64) -> bool {
     let mut b = vec![0u8; head.len()];
     std::fs::metadata(p).is_ok_and(|m| m.len() == size) && std::fs::File::open(p).and_then(|mut f| f.read_exact(&mut b)).is_ok() && b == head
 }
-/// what the rows show: the kept ones that are not the save in the game's own place, `quick_saves_skip` of them left out
 unsafe fn rows() {
     let head = stock_head();
     let skip = cfg::get().quick_saves_skip as usize;
@@ -72,7 +57,6 @@ unsafe fn rows() {
     *s = Some(S { rows: [i.next(), i.next()], last: None, off });
     NEW.store(true, SeqCst);
 }
-/// the first bytes and the size of the game's own quick save: the header holds the time played and the date
 unsafe fn stock_head() -> Option<(Vec<u8>, u64)> {
     let st = STEAM.load(Relaxed);
     let n = std::ffi::CString::new(STOCK).ok()?;
@@ -89,7 +73,6 @@ unsafe fn old<F: Copy>(i: usize) -> F {
 unsafe fn exists_for_steam(n: *const c_char) -> bool {
     old::<unsafe extern "system" fn(usize, *const c_char) -> bool>(EXISTS)(STEAM.load(Relaxed), n)
 }
-/// the kept save that stands in for this name, if it is one of the two rows and has no save of its own
 unsafe fn stand_in(n: *const c_char) -> Option<PathBuf> {
     if n.is_null() { return None; }
     let t = CStr::from_ptr(n).to_str().ok()?;
@@ -107,7 +90,6 @@ fn bytes(p: &PathBuf) -> std::sync::Arc<Vec<u8>> {
     if let Some(s) = s.as_mut() { s.last = Some((p.clone(), b.clone())); }
     b
 }
-/// one more file in the folder of kept ones; never over one that is there
 fn keep(data: &[u8], stamp: &str) -> std::io::Result<PathBuf> {
     use std::io::Write;
     let d = folder().ok_or(std::io::ErrorKind::NotFound)?;
@@ -162,7 +144,6 @@ unsafe extern "system" fn read(this: usize, n: *const c_char, d: *mut u8, z: i32
     }
     old::<unsafe extern "system" fn(usize, *const c_char, *mut u8, i32) -> i32>(READ)(this, n, d, z)
 }
-/// the game gives up on a save it cannot read: a kept one is only left out until the next start
 unsafe fn drop_row(n: *const c_char) -> bool {
     if stand_in(n).is_none() { return false; }
     let t = CStr::from_ptr(n).to_string_lossy().to_ascii_lowercase();
@@ -195,14 +176,11 @@ unsafe extern "system" fn time(this: usize, n: *const c_char) -> i64 {
     }
 }
 
-/// One save of the game's list, made once at the start: names and levels are numbers of its string pool.
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Entry { name: u32, level: u32, date: i64, slot: u16, there: u8, a: u8, b: u8, kind: u8, pad: [u8; 2] }
 const QUICK: u8 = 5;
 
-/// The Load page is about to be built (the game's own thread): the two rows go into its list as they are now. The game
-/// reads the level and the date out of the save itself.
 pub unsafe fn page() {
     if STEAM.load(Relaxed) == 0 || !NEW.swap(false, SeqCst) { return; }
     let holder: usize = game::rd(game::exe(game::SAVE_LIST));
@@ -228,7 +206,6 @@ pub unsafe fn page() {
     }
 }
 
-/// Steam's storage, the same one the game uses. None of it: nothing is changed and the game saves as ever.
 pub unsafe fn start() {
     if cfg::get().quick_saves <= 0.0 { return; }
     let st = GetModuleHandleA(c"steam_api64.dll".as_ptr());
@@ -248,14 +225,12 @@ pub unsafe fn start() {
     let t: [(usize, *const c_void); 8] = [(WRITE, write as *const _), (READ, read as *const _), (FORGET, forget as *const _), (DELETE, delete as *const _), (EXISTS, exists as *const _), (PERSISTED, persisted as *const _), (SIZE, size as *const _), (TIME, time as *const _)];
     for (i, _) in t { OLD[i].store(*((vt + i * 8) as *const usize), SeqCst); }
     STEAM.store(r, SeqCst);
-    // the quick save from before all this is kept as well (it is only read)
     if let Some((h, n)) = stock_head() {
         if !kept().iter().any(|p| same_start(p, &h, n)) {
             let name = std::ffi::CString::new(STOCK).unwrap();
             let mut b = vec![0u8; n as usize];
             let k = old::<unsafe extern "system" fn(usize, *const c_char, *mut u8, i32) -> i32>(READ)(r, name.as_ptr(), b.as_mut_ptr(), n as i32);
             if k as u64 == n {
-                // the name says when it was found, not when it was made, unless it is the first
                 match keep(&b, &now()) { Ok(p) => log(&format!("[saves] the quick save there was is kept as {:?}", p.file_name().unwrap_or_default())), Err(e) => log(&format!("[saves] not kept: {e}")) }
             }
         }

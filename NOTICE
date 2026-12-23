@@ -10,6 +10,8 @@ Climbing, the jump, hybrid turning and opening revolvers by the stick are modell
 RDRVR, Copyright (c) 2026 Disonomouss, https://github.com/Disonomouss/RDRVR
 John Unchained, a fork of RDRVR, Copyright (c) 2026 Nishirasu, https://github.com/RCPrevidi/John-Unchained
 
+The six knife sounds (knife_*.wav) are from Pixabay, under the Pixabay Content License (https://pixabay.com/service/license-summary/). Their makers and pages are in the credits file (CREDITS.md, CREDITS.txt in the zip).
+
 The DLL contains the MinHook library, Copyright (C) 2009-2017 Tsuda Kageyu, and Hacker Disassembler Engine, Copyright (c) 2008-2009 Vyacheslav Patkov, under the BSD 2-Clause License.
 
 The licence texts of these and of the Rust crates in the DLL are in THIRD-PARTY-LICENSES.txt.

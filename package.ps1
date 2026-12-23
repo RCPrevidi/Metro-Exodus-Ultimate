@@ -32,19 +32,23 @@ $texts = [ordered]@{
     'CHANGELOG.md' = 'CHANGELOG.txt'
     'LICENSE' = 'LICENSE.txt'
     'NOTICE' = 'NOTICE.txt'
+    'CREDITS.md' = 'CREDITS.txt'
     'THIRD-PARTY-LICENSES.txt' = 'THIRD-PARTY-LICENSES.txt'
 }
 foreach ($t in $texts.GetEnumerator()) {
     $s = [IO.File]::ReadAllText("$root\$($t.Key)").Replace("`r`n", "`n").Replace("`n", "`r`n")
     [IO.File]::WriteAllText("$out\$($t.Value)", $s, $utf8)
 }
+# the knife's sounds, byte for byte
+$sounds = @('knife_swing.wav', 'knife_thrust.wav', 'knife_pull.wav', 'knife_draw.wav', 'knife_flip.wav', 'knife_hit.wav')
+foreach ($w in $sounds) { Copy-Item "$root\package\$w" "$out\$w" }
 
 # only these files, under one folder, with the forward slashes a zip asks for
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $zip = "$root\dist\Metro-Exodus-Ultimate-$version.zip"
 $z = [IO.Compression.ZipArchive]::new([IO.File]::Create($zip), [IO.Compression.ZipArchiveMode]::Create)
 try {
-    foreach ($f in @('MetroExodusUltimate.dll') + @($texts.Values)) {
+    foreach ($f in @('MetroExodusUltimate.dll') + @($texts.Values) + $sounds) {
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, "$out\$f", "$name/$f", [IO.Compression.CompressionLevel]::Optimal)
     }
 } finally { $z.Dispose() }

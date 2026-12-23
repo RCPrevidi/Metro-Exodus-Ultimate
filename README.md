@@ -17,7 +17,7 @@ With any other version of the game or the mod (Epic and GOG included) the add-on
 ## Install, start, switch off, remove
 
 1. Install MetroExodusVR 0.9.4 and start it once the normal way, to see that it runs.
-2. Unzip `Metro-Exodus-Ultimate-0.9.1.zip` into the folder that holds `MetroExodusVR.exe`. You get a folder `Metro Exodus Ultimate` there.
+2. Unzip `Metro-Exodus-Ultimate-0.9.2.zip` into the folder that holds `MetroExodusVR.exe`. You get a folder `Metro Exodus Ultimate` there.
 3. Start Steam and your VR software as usual, then start `Metro Exodus Ultimate.cmd` in that folder.
 
 **Start file:** it finds the mod by itself, next to it or in your Steam libraries. `"Metro Exodus Ultimate.cmd" /find` only prints what it finds and starts nothing. It starts version 0.9.4 directly and so skips the mod's look for updates, because a newer mod would make the add-on stand down.
@@ -138,7 +138,7 @@ You need [Rust](https://rustup.rs) with the MSVC toolchain and the Visual Studio
 powershell -NoProfile -ExecutionPolicy Bypass -File package.ps1
 ```
 
-That builds the DLL and makes `dist\Metro-Exodus-Ultimate-0.9.1.zip`. `cargo build --release` alone builds only the DLL. The add-on is an OpenXR API layer: it sits between the mod and the VR software and hooks functions of the game and the mod in memory. The addresses are in `companion/src/game.rs`, and the version check that guards them is in the same file.
+That builds the DLL and makes `dist\Metro-Exodus-Ultimate-0.9.2.zip`. `cargo build --release` alone builds only the DLL. The add-on is an OpenXR API layer: it sits between the mod and the VR software and hooks functions of the game and the mod in memory. The addresses are in `companion/src/game.rs`, and the version check that guards them is in the same file.
 
 ## Reporting a problem
 
@@ -154,6 +154,7 @@ The work of others that this stands on, contains or is modelled on (see also [NO
 
 - **[MetroExodusVR](https://github.com/RippeR37/MetroExodusVR)** by RippeR37, the mod all of this stands on. None of its code or files are in here.
 - **[RDRVR](https://github.com/Disonomouss/RDRVR)** by Disonomouss and **[John Unchained](https://github.com/RCPrevidi/John-Unchained)**, my fork of it, both MIT. The climbing rules, the numbers of the jump, hybrid turning and opening guns by the stick are modelled on them.
+- The knife's six sounds (`knife_*.wav`) are from Pixabay, under the Pixabay Content License. Their makers and pages are in [CREDITS.md](CREDITS.md). Your own 16 bit WAV files under the same names take their place.
 - **[MinHook](https://github.com/TsudaKageyu/minhook)** by Tsuda Kageyu (BSD 2-Clause), with Hacker Disassembler Engine by Vyacheslav Patkov.
 - The Rust crates **[openxr-sys](https://github.com/Ralith/openxrs)** (MIT or Apache 2.0), **[windows](https://github.com/microsoft/windows-rs)** (MIT or Apache 2.0) and **[minhook](https://github.com/Jakobzs/minhook)** (MIT). All licence texts are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 

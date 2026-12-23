@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2
+
+- The knife's six sounds come with the add-on now: `knife_swing.wav`, `knife_thrust.wav`, `knife_pull.wav`, `knife_draw.wav`, `knife_flip.wav` and `knife_hit.wav`, from Pixabay. Their makers and pages are in CREDITS.md. Your own WAV files under the same names take their place; unzipping 0.9.2 over an older folder replaces files with those names, so keep a copy of your own first.
+- The source is published without its comments. The code is the same as in 0.9.1.
+
 ## 0.9.1
 
 - The knife is taken only with the hand at the knife itself (`knife_reach`, now 7 cm round it from the handle to the point), not near the belt: it was taken by accident too often.

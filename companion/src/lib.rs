@@ -1,5 +1,3 @@
-//! Metro Exodus Ultimate: an OpenXR API layer that adds to RippeR37's Metro Exodus VR mod (0.9.4) from outside. None of the
-//! mod's or the game's files are changed; without the layer's environment variables nothing here is ever loaded.
 #![allow(clippy::missing_safety_doc)]
 mod arms;
 mod body;
@@ -58,8 +56,6 @@ fn my_dir() -> std::path::PathBuf {
     }
 }
 
-/// A hook on a function, at its address. The way on to the original (the mod's own hook included) is stored before the
-/// hook goes live, so no call can find it empty.
 unsafe fn hook(rva: usize, to: *const (), way: &OnceLock<usize>, name: &str) {
     hook_at(game::exe(rva), rva, to, way, name)
 }
@@ -81,7 +77,6 @@ unsafe extern "system" fn on_arms(a: usize, b: usize, c: usize, d: usize) -> usi
     f(a, b, c, d)
 }
 
-/// a detour with its way on, checked before use: until it is set the call goes nowhere, so `hook` runs at start-up only
 macro_rules! detour {
     ($way:ident, $name:ident, ($($a:ident: $t:ty),*) -> $r:ty, |$f:ident| $body:block) => {
         static $way: OnceLock<usize> = OnceLock::new();
@@ -270,7 +265,6 @@ fn start() {
     });
 }
 
-// ------------------------------------------------------------------ the layer
 struct Next {
     gipa: xr::pfn::GetInstanceProcAddr,
 }

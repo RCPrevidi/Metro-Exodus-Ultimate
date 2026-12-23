@@ -1,4 +1,3 @@
-//! What the controllers do, read on its way from the VR runtime to the mod (the layer sits between them).
 use openxr_sys as xr;
 use std::collections::HashMap;
 use std::ffi::{c_char, CStr};
@@ -7,27 +6,21 @@ use std::sync::{Mutex, OnceLock};
 #[derive(Default)]
 pub struct In {
     paths: HashMap<u64, String>,
-    /// action -> its touch-controller bindings
     binds: HashMap<u64, Vec<String>>,
-    /// action spaces: which hand, grip or aim
     spaces: HashMap<u64, (usize, bool)>,
     pub stick: [(f32, f32); 2],
-    /// trigger, squeeze of each hand
     pub trigger: [f32; 2],
     pub squeeze: [f32; 2],
     pub buttons: HashMap<String, bool>,
-    /// grip and aim poses in the base space the mod asked for (position, orientation)
     pub grip: [Option<xr::Posef>; 2],
     pub aim: [Option<xr::Posef>; 2],
     pub head: Option<xr::Posef>,
-    /// the mod's vibration for each hand: session, action, hand path
     shake: [Option<(u64, u64, u64)>; 2],
 }
 static IN: OnceLock<Mutex<In>> = OnceLock::new();
 pub fn with<R>(f: impl FnOnce(&mut In) -> R) -> R {
     f(&mut IN.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner()))
 }
-/// How far up the left palm looks: 1 straight up, 0 level. In a grip pose the x axis comes out of the left palm.
 pub fn palm_up_left() -> Option<f32> {
     let q = with(|i| i.grip[0])?.orientation;
     Some(2.0 * (q.x * q.y + q.w * q.z))
@@ -104,17 +97,14 @@ pub unsafe extern "system" fn haptic(s: xr::Session, i: *const xr::HapticActionI
             _ => {}
         }
     });
-    // a hand that holds a surface while climbing is pressed into it all the time: no rubbing buzz from that
     let hand = with(|m| m.paths.get(&(*i).subaction_path.into_raw()).map(|x| x.ends_with("right") as usize));
     if hand.is_some_and(|k| crate::climb::hold(k).is_some()) { return xr::Result::SUCCESS; }
     HAPTIC.get().unwrap()(s, i, h)
 }
-/// A short pulse in one hand, on the mod's own vibration action (known once the mod has used it).
 pub unsafe fn pulse(hand: usize, strength: f32, ms: i64) {
     let Some(f) = HAPTIC.get() else { return };
     let mut to = with(|m| m.shake[hand]);
     if to.is_none() {
-        // the other hand's, pointed at this one
         let path = if hand == 0 { "/user/hand/left" } else { "/user/hand/right" };
         to = with(|m| {
             let p = m.paths.iter().find(|(_, v)| v.as_str() == path).map(|(k, _)| *k)?;

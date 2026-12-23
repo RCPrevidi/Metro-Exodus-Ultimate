@@ -1,32 +1,24 @@
-//! 16: time to draw the knife. Some creatures' attacks take hold of the player and start a scene (hold the button or be
-//! bitten); the game calls them melee_vs_player_1 .. 5. Every creature has a switch of its own for each of its attacks.
-//! Here those few are off until a creature that is after him has been close (3 m) for some seconds; away from him it starts anew; its bites, claws and
-//! jumps go on as ever. Before a creature is written into a save its switches are put back.
 use crate::{cfg, game::*, log, m::*};
 use std::sync::Mutex;
 use std::time::Instant;
 
-const PART: usize = 0x16d0; // a part that every creature's mind has, by its table
+const PART: usize = 0x16d0;
 const BODY: usize = 8;
-const FOE: usize = 0xc70; // link to whom it is after
-const DATA: usize = 0x1670; // its kind's data: the attacks at +0x50 (their number at +0x5a), 0xa0 each, the name first
-const SWITCHES: usize = 0x2030; // (their number at +0xa), 0x60 each, the flags at +0x10, bit 0 = on
+const FOE: usize = 0xc70;
+const DATA: usize = 0x1670;
+const SWITCHES: usize = 0x2030;
 const NAME: &[u8] = b"melee_vs_player";
 
 struct One {
     mind: usize,
-    /// which of its attacks take hold of him
     grabs: Vec<usize>,
-    /// near and after him since
     since: Option<Instant>,
-    /// those that were switched off
     off: u64,
 }
 static ALL: Mutex<Vec<One>> = Mutex::new(Vec::new());
 fn all() -> std::sync::MutexGuard<'static, Vec<One>> { ALL.lock().unwrap_or_else(|e| e.into_inner()) }
 
 unsafe fn is_mind(m: usize) -> bool { object(m, 0x2160) && rd::<usize>(m + PART) == exe(MIND_PART) }
-/// an interned text: the page in the top byte of its number, then its place there
 pub unsafe fn named(id: u32) -> Vec<u8> {
     if id == 0 { return vec![]; }
     let page: usize = rd(exe(TEXTS) + 8 * (id >> 24) as usize);
@@ -45,7 +37,6 @@ unsafe fn give_back(o: &mut One) {
     o.off = 0;
 }
 
-/// A creature's mind has just been read from the level or a save.
 pub unsafe fn born(m: usize) {
     let mut l = all();
     l.retain(|o| o.mind != m && is_mind(o.mind));
@@ -57,21 +48,16 @@ pub unsafe fn born(m: usize) {
     let grabs: Vec<usize> = (0..n as usize).filter(|i| named(rd(a + i * 0xa0)).starts_with(NAME)).collect();
     { l.push(One { mind: m, grabs, since: None, off: 0 }); }
 }
-/// It is about to be written into a save.
 pub unsafe fn saved(m: usize) {
     if let Some(o) = all().iter_mut().find(|o| o.mind == m) { if is_mind(m) { give_back(o); } }
 }
 
-/// The creatures no further than `far` from a place (game units), alive or dead.
 pub unsafe fn near(at: V3, far: f32) -> Vec<usize> {
     all().iter().filter(|o| is_mind(o.mind)).map(|o| rd::<usize>(o.mind + BODY))
         .filter(|b| object(*b, 0x900) && len(sub(rd(b + 0x130), at)) < far).collect()
 }
-/// Is this a creature or a human?
 pub unsafe fn is_one(e: usize) -> bool { all().iter().any(|o| is_mind(o.mind) && rd::<usize>(o.mind + BODY) == e) }
-/// 1 = unhurt, not over 0 = dead
 pub unsafe fn health(e: usize) -> f32 { rd(e + 0x388) }
-/// Where its bones are in the world.
 pub unsafe fn bones(e: usize) -> Vec<V3> {
     let part: usize = rd(e + 0x140);
     if !alive(part, 0x138) { return vec![]; }
@@ -86,7 +72,6 @@ pub unsafe fn bones(e: usize) -> Vec<V3> {
     }).filter(|p: &V3| fin(*p)).collect()
 }
 
-/// Once a frame.
 pub unsafe fn before_update(player: usize) {
     let wait = cfg::get().grab_wait;
     let u = crate::body::units();

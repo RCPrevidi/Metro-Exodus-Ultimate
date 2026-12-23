@@ -1,5 +1,3 @@
-//! A sound file of his own, played on the PC's normal output (the same one that Virtual Desktop sends to the headset).
-//! Plain WAV, 16 bit. Read once and kept; a file that is changed is read again.
 use crate::{cfg, log};
 use std::sync::Mutex;
 use std::time::SystemTime;
@@ -7,7 +5,6 @@ use std::time::SystemTime;
 struct Kept { name: &'static str, stamp: Option<SystemTime>, loud: f32, data: Option<&'static [u8]> }
 static KEPT: Mutex<Vec<Kept>> = Mutex::new(Vec::new());
 
-/// the samples made louder or softer; the file's own header stays
 fn louder(mut d: Vec<u8>, k: f32) -> Result<Vec<u8>, &'static str> {
     if d.len() < 44 || &d[0..4] != b"RIFF" || &d[8..12] != b"WAVE" { return Err("not a WAV file"); }
     let (mut at, mut bits, mut kind) = (12, 0, 0);
@@ -31,7 +28,6 @@ fn louder(mut d: Vec<u8>, k: f32) -> Result<Vec<u8>, &'static str> {
     }
     Err("no sound in it")
 }
-/// False when there is no such file.
 pub fn play(name: &'static str, loud: f32) -> bool {
     let Some(path) = cfg::dir().map(|d| d.join(name)) else { return false };
     let stamp = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
@@ -47,7 +43,6 @@ pub fn play(name: &'static str, loud: f32) -> bool {
     let Some(d) = l.iter().find(|k| k.name == name).and_then(|k| k.data) else { return false };
     #[link(name = "winmm")]
     extern "system" { fn PlaySoundA(what: *const u8, module: usize, flags: u32) -> i32; }
-    // asynchronous, no default sound, from memory (kept for good, so it may still be playing)
     let ok = unsafe { PlaySoundA(d.as_ptr(), 0, 0x1 | 0x2 | 0x4) != 0 };
     if cfg::get().log_knife > 0.0 { log(&format!("[sound] {name}{}", if ok { "" } else { ": not played" })); }
     ok

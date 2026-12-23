@@ -1,56 +1,29 @@
-//! 15: the knife. It hangs at his belt, point down, where the mod had the throwables (they stay in the backpack). Either
-//! hand takes it with the grip, also beside a gun in the other one, and has it until the grip is let go; then it is back at
-//! the belt. It comes into the hand the way it hangs: a fist that takes it thumb up has it point down, a fist turned over
-//! has it point up. A short press of the trigger turns it over in the fist; the trigger held longer lets a cut or a thrust
-//! dash (and turns nothing).
-//!
-//! What it does to others is the game's own blow (a very short bullet: damage, blood and sound come with it), only not from
-//! his eyes but from the blade: three points along it are followed through the physics scene, and where one meets somebody
-//! the blow goes in there. Along the blade = a thrust, across = a slash, with the fist before the blade = the knuckles.
-//!
-//! The model is the game's throwing knife. The game shows it only when he carries one, so that one question is answered
-//! with "one"; his bag and his saves stay as they are.
 use crate::{cfg, climb, damage, dash, game::*, grabs, gun, gun::P7, input, log, m::*};
 use std::cell::Cell;
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// The mod's record of the throwing knife (one of 13 things on the body, 0x80 bytes each): the item first.
 const RECORD: usize = 0xc42878 + 9 * 0x80;
-/// the part of an item that the game asks for its number
 const COUNTED: usize = 0x580;
 const MODEL: usize = 0x688;
-/// from where the game asks it when it shows the model
 const SHOWING: usize = 0xbf040d;
-/// the numbers of the four throwables in the mod's list: the knife, then molotov, decoy, dynamite
 const KNIFE: u8 = 0;
 const OTHERS: [u8; 3] = [13, 25, 3];
-/// the mod's "the backpack is in his hand": then his throwables, all that he has, hang on it and not at the belt
 const BAG: usize = 0xe84ec6;
 unsafe fn bag() -> bool { rd::<u8>(modv(BAG)) != 0 }
-/// is the knife's object worn in this frame?
 static WORN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// a press of the trigger shorter than this turns the knife over (seconds)
 const TAP: f32 = 0.25;
-/// the blade on the model's own z axis: the end of the handle, the guard, the point (game units)
 const BLADE: [f32; 3] = [-0.077, 0.10, 0.295];
 
 struct S {
     hand: Option<usize>,
-    /// its number among the things drawn on the body
     number: Option<usize>,
-    /// point down
     down: bool,
-    /// how far it is turned, degrees round the model's x axis: -90 up, 90 down
     turn: f32,
     trigger: bool,
-    /// when the trigger went down; None = not to be counted (it was held when the knife was taken)
     pressed: Option<Instant>,
-    /// the knife at the belt, as last drawn: the end of its handle and its point, in the world
     belt: Option<([V3; 2], Instant)>,
-    /// guard, middle, point and fist in the last frame, with his feet
     was: Option<([V3; 4], V3, Instant)>,
-    /// who was struck last, and when
     struck: Vec<(usize, Instant)>,
 }
 static ST: Mutex<S> = Mutex::new(S { hand: None, number: None, down: false, turn: -90.0, trigger: false, pressed: None, belt: None, was: None, struck: Vec::new() });
@@ -61,22 +34,17 @@ unsafe fn item() -> Option<usize> {
     let e: usize = rd(modv(RECORD));
     object(e, 0xa90).then_some(e)
 }
-/// Has this hand the knife?
 pub fn holds(i: usize) -> bool { on() && st().hand == Some(i) }
 
-/// where it is in the world, in this hand
 unsafe fn pose(i: usize, turn: f32) -> Option<P7> {
     let h = climb::hand(i)?;
     let (s, c) = (turn.to_radians() * 0.5).sin_cos();
     Some(gun::compose(P7 { p: h.0, q: h.1 }, P7 { p: [0.0; 3], q: [s, 0.0, 0.0, c] }))
 }
 
-// ---------------------------------------------------------------- at the belt and in the hand, to look at
 thread_local! { static OTHER: Cell<bool> = const { Cell::new(false) }; }
 thread_local! { static HELD: Cell<Option<P7>> = const { Cell::new(None) }; }
 
-/// Each frame the mod says of each thing on his body whether it is worn (its object, yes or no). At the belt it is always
-/// the knife. On the backpack in his hand it is what the mod says: that is where he takes a grenade from.
 pub unsafe fn worn(at: usize, yes: usize) -> usize {
     if !on() { return yes; }
     match rd::<u8>(at + 9) {
@@ -89,24 +57,17 @@ pub unsafe fn worn(at: usize, yes: usize) -> usize {
         _ => yes,
     }
 }
-// ---------------------------------------------------------------- the trench knife
-/// a dark combat knife (the game has sounds for a knife with knuckles, but no model of one that I could find)
 const TRENCH: &str = "dynamic\\objects\\knives\\knive_01";
-/// Turned round its blade, so that the edge is before the fingers, and moved along it, so that the fist is at the handle.
 const TRENCH_TURN: f32 = 90.0;
 const TRENCH_MOVE: f32 = 0.13;
-/// as BLADE, for this one
 const TRENCH_BLADE: [f32; 3] = [-0.12, 0.12, 0.37];
 static TRENCH_SHOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn trench_shows() -> bool { TRENCH_SHOWS.load(std::sync::atomic::Ordering::Relaxed) }
-/// from where a throwing knife would be to where the model that shows has to be
 unsafe fn fitted(p: P7) -> P7 {
     if !trench_shows() { return p; }
     let (s, c) = (TRENCH_TURN.to_radians() * 0.5).sin_cos();
     gun::compose(p, P7 { p: [0.0, 0.0, TRENCH_MOVE], q: [0.0, 0.0, s, c] })
 }
-/// What the game draws for the item is the model in this place of its first-person part. Both models stay loaded; one is
-/// in that place, the other is kept here.
 const SHOWN: usize = 0x5e0;
 struct Models {
     part: usize,
@@ -115,7 +76,6 @@ struct Models {
     was_trench: bool,
 }
 static MODELS: Mutex<Models> = Mutex::new(Models { part: 0, own: 0, trench: 0, was_trench: false });
-/// the mod's object of the throwing knife on the body
 static AT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 unsafe fn refs<'a>(m: usize) -> &'a std::sync::atomic::AtomicI32 { &*((m + 0x14) as *const std::sync::atomic::AtomicI32) }
@@ -128,7 +88,6 @@ unsafe fn let_go(m: usize) {
         drop(&mut slot, m);
     }
 }
-/// a model by its name, as the game makes one for a thing he carries
 unsafe fn made(text: &str) -> usize {
     let name: unsafe extern "system" fn(usize, *const u8, u32, u32) -> u32 = std::mem::transmute(exe(NAME_OF));
     let load: unsafe extern "system" fn(usize, *mut usize, *const u32, *mut usize, u32, *mut usize) -> usize = std::mem::transmute(exe(LOAD_MODEL));
@@ -137,8 +96,6 @@ unsafe fn made(text: &str) -> usize {
     load(exe(RENDERER), &mut out, &n, &mut a, 3, &mut c);
     if is_model(out) { out } else { 0 }
 }
-/// The game takes this part down, with the model in it (another level, a save): the knife's goes first and its own is back in its
-/// place. Later would be too late: the level that the models belong to is gone then.
 pub unsafe fn ends(part: usize) {
     let mut m = MODELS.lock().unwrap_or_else(|e| e.into_inner());
     if part == 0 || m.part != part { return; }
@@ -148,7 +105,6 @@ pub unsafe fn ends(part: usize) {
     TRENCH_SHOWS.store(false, std::sync::atomic::Ordering::Relaxed);
     log("[knife] its model is taken down with the level");
 }
-/// Once a frame: which of the two is in the place.
 unsafe fn models() {
     let mut m = MODELS.lock().unwrap_or_else(|e| e.into_inner());
     let Some(it) = item() else { return };
@@ -157,7 +113,6 @@ unsafe fn models() {
     let here: usize = rd(part + SHOWN);
     if !is_model(here) { return; }
     if part != m.part || here != m.own && here != m.trench {
-        // a new one (a save was loaded, or the game made it anew); what there was before went in `ends`
         (m.part, m.own, m.trench, m.was_trench) = (part, here, 0, false);
         TRENCH_SHOWS.store(false, std::sync::atomic::Ordering::Relaxed);
     }
@@ -165,9 +120,9 @@ unsafe fn models() {
         let t = Instant::now();
         m.trench = made(TRENCH);
         log(&format!("[knife] the combat knife's model: {:x} ({:.1} ms)", m.trench, t.elapsed().as_secs_f32() * 1000.0));
-        if m.trench == 0 { m.trench = m.own; } // (then the throwing knife stands in for it)
+        if m.trench == 0 { m.trench = m.own; }
     }
-    let on_bag = bag() && st().hand.is_none(); // (what hangs there is to be thrown)
+    let on_bag = bag() && st().hand.is_none();
     let want = if on_bag || thrown(it) { m.own } else { m.trench };
     if rd::<usize>(part + SHOWN) != want {
         wr(part + SHOWN, want);
@@ -176,17 +131,14 @@ unsafe fn models() {
         log(if m.was_trench { "[knife] at the belt: the combat knife" } else { "[knife] at the belt: a throwing knife" });
     }
 }
-/// The mod has the throwing knives at hand (not a grenade or a decoy), and he has one: then it is this one that shows.
 unsafe fn thrown(item: usize) -> bool {
     let at = AT.load(std::sync::atomic::Ordering::Relaxed);
     alive(at + 0x1e03, 1) && rd::<u8>(at + 0x1e03) == KNIFE && rd::<u16>(item + 0xa80) > 0
 }
 
-/// The mod draws a thing on his body (its object, the item or 0).
 pub unsafe fn draw(at: usize, item: usize, f: impl Fn(usize) -> usize) -> usize {
     if !on() || rd::<u8>(at + 9) != KNIFE { return f(item); }
     AT.store(at, std::sync::atomic::Ordering::Relaxed);
-    // (a blow that throws him about makes the mod forget the throwables until one is used again)
     let item = if item == 0 && WORN.load(std::sync::atomic::Ordering::Relaxed) { self::item().filter(|e| rd::<usize>(e + MODEL) != 0).unwrap_or(0) } else { item };
     if item == 0 { return f(0); }
     let (hand, turn) = { let s = st(); (s.hand, s.turn) };
@@ -197,13 +149,9 @@ pub unsafe fn draw(at: usize, item: usize, f: impl Fn(usize) -> usize) -> usize 
     HELD.set(None);
     r
 }
-/// The mod looks for the bone by which a model is placed (its name is the same for all that he carries); the trench knife
-/// has none of that name, but only one bone anyway.
 pub unsafe fn bone(out: usize) {
     if OTHER.get() && rd::<u8>(out + 2) == 0 { wr(out, 0u16); wr(out + 2, 1u8); }
 }
-/// The order to draw it is complete (its model, its part of the body, its place there). In a hand it is not on the body
-/// but at a place in the world.
 pub unsafe fn order(o: usize, n: usize) {
     if !on() || item() != Some(rd(o + 0x10)) { return; }
     if let Some(p) = HELD.get() {
@@ -223,10 +171,7 @@ pub unsafe fn order(o: usize, n: usize) {
         wr(o + 0x198, fitted(rd::<P7>(o + 0x198)));
     }
 }
-/// the mod keeps each order until the picture is drawn: one place of 0x458 bytes for each number, a lock at +0x50, the
-/// order at +0xa8
 const KEPT: usize = 0xc6ce70;
-/// The hands have their last place for this picture: the order was given before that, with the hand of the picture before.
 pub unsafe fn after_matrices(k: &Skel, mats: usize) {
     if !on() { return; }
     let (i, turn, n) = { let s = st(); let Some(i) = s.hand else { return }; (i, s.turn, s.number) };
@@ -248,9 +193,7 @@ pub unsafe fn after_matrices(k: &Skel, mats: usize) {
     give(at + 0x50);
 }
 
-/// from where the mod asks which hands are fists, for its own punches
 const PUNCHING: usize = 0x2aa60a;
-/// A hand with the knife does not punch on the mod's account as well: one blow, not two.
 pub unsafe fn fists(out: usize) {
     if !on() { return; }
     let Some(i) = st().hand else { return };
@@ -263,14 +206,11 @@ unsafe fn came_from(at: usize) -> bool {
     RtlCaptureStackBackTrace(1, 4, s.as_mut_ptr(), std::ptr::null_mut());
     s.contains(&at)
 }
-/// The game asks how many of an item he carries (the item, the true number, where the question comes from).
 pub unsafe fn carried(it: usize, n: usize) -> usize {
     if n as u16 != 0 || !on() || it != rd::<usize>(modv(RECORD)) + COUNTED { return n; }
     if came_from(exe(SHOWING)) { 1 } else { n }
 }
 
-// ---------------------------------------------------------------- taking it
-/// The mod asks which area on his body a hand is in, for a press of the grip. True = this press is the knife's.
 pub unsafe fn takes(i: usize) -> bool {
     if !on() || i > 1 { return false; }
     let mut s = st();
@@ -279,13 +219,10 @@ pub unsafe fn takes(i: usize) -> bool {
     let Some(([a, b], t)) = s.belt else { return false };
     let Some((p, _, raw, _)) = climb::hand(i) else { return false };
     let u = crate::body::units();
-    // A cylinder round the knife, from the end of its handle to its point: the hand must be at the knife itself.
     let (d, along) = [p, raw].map(|h| inside(h, a, b)).into_iter().min_by(|x, y| x.0.total_cmp(&y.0)).unwrap();
     let d = d / u;
     if cfg::get().log_knife > 0.0 { log(&format!("[knife] a grip {d:.2} m from its blade, at {:.0}% of its length", along * 100.0)); }
     if t.elapsed().as_secs_f32() > 0.5 || d > cfg::get().knife_reach || !(0.0..=1.0).contains(&along) || item().is_none() { return false; }
-    // It comes the way it hangs: is the point at the belt where the fist's point-up side is, or the other way? A fist held
-    // level says little: then the controller's face decides (face up = point down, as a thumb-up fist on a hanging knife).
     let Some(up) = pose(i, -90.0).map(|h| rot(h.q, [0.0, 0.0, 1.0])) else { return false };
     let k = dot(up, mul(sub(b, a), 1.0 / len(sub(b, a)).max(1e-6)));
     let face = input::with(|x| x.grip[i].map(|g| unrot([g.orientation.x, g.orientation.y, g.orientation.z, g.orientation.w], [0.0, 1.0, 0.0])[1]));
@@ -293,7 +230,7 @@ pub unsafe fn takes(i: usize) -> bool {
     s.down = if k.abs() > 0.3 { k < 0.0 } else { face.unwrap_or(1.0) >= 0.0 };
     s.turn = if s.down { 90.0 } else { -90.0 };
     s.was = None;
-    s.trigger = true; // (a trigger already pulled does not turn it)
+    s.trigger = true;
     s.pressed = None;
     log(&format!("[knife] in the {} hand, point {}, {d:.2} m from its blade (fist along it {k:.2}, face up {:.2})", ["left", "right"][i], if s.down { "down" } else { "up" }, face.unwrap_or(0.0)));
     drop(s);
@@ -301,19 +238,16 @@ pub unsafe fn takes(i: usize) -> bool {
     sound("knife_draw.wav", cfg::get().knife_draw_sound);
     true
 }
-/// How far a point is from the line a-b, and where along it (0 = at a, 1 = at b).
 fn inside(h: V3, a: V3, b: V3) -> (f32, f32) {
     let d = sub(b, a);
     let t = dot(sub(h, a), d) / dot(d, d).max(1e-9);
     (len(sub(h, add(a, mul(d, t)))), t)
 }
-/// One of his own sound files beside this DLL, if it is there (the game has none for these); `k` on top of knife_sound.
 pub fn sound(name: &'static str, k: f32) {
     let loud = cfg::get().knife_sound * k;
     if loud > 0.0 { crate::wav::play(name, loud); }
 }
 
-/// Once a frame, before the player's own update.
 pub unsafe fn before_update(player: usize) {
     if !on() { let mut s = st(); s.hand = None; s.belt = None; return; }
     let Some(k) = Skel::get() else { return };
@@ -332,8 +266,6 @@ pub unsafe fn before_update(player: usize) {
         log("[knife] back at the belt");
         return;
     }
-    // A short press turns it over, when the trigger is let go; held longer it lets cuts and thrusts dash and turns nothing.
-    // (A trigger held when it was taken counts only once it has been let go.)
     let t = if s.trigger { tr[i] > 0.35 } else { tr[i] > 0.6 };
     if t && !s.trigger { s.pressed = Some(Instant::now()); }
     if !t && s.trigger {
@@ -352,7 +284,6 @@ pub unsafe fn before_update(player: usize) {
     let step = 180.0 / cfg::get().knife_turn.max(0.02) * dt;
     s.turn += (to - s.turn).clamp(-step, step);
     let Some(p) = pose(i, s.turn) else { s.was = None; return };
-    // (turning it over is no swing)
     if s.turn != to { s.was = None; return; }
     let on_it = |z: f32| add(p.p, rot(p.q, [0.0, 0.0, z]));
     let z = if trench_shows() { TRENCH_BLADE } else { BLADE };
@@ -373,20 +304,15 @@ pub unsafe fn before_update(player: usize) {
     }
 }
 
-// ---------------------------------------------------------------- what it meets
 struct Blow {
     from: V3,
     along: V3,
-    /// how far it goes
     far: f32,
-    /// of a mutant's health
     power: f32,
     push: f32,
     feel: f32,
-    /// a cut into a body (not a thrust, not the knuckles, not a thing): knife_hit.wav
     cut: bool,
 }
-/// from a point to a line between two others
 fn apart(p: V3, a: V3, b: V3) -> f32 {
     let d = sub(b, a);
     let t = (dot(sub(p, a), d) / dot(d, d).max(1e-9)).clamp(0.0, 1.0);
@@ -397,12 +323,8 @@ unsafe fn strike(player: usize, old: &[V3; 4], now: &[V3; 4], walked: V3, dt: f3
     let u = crate::body::units();
     let scene = climb::Scene::lock()?;
     let near: Vec<(usize, Vec<V3>)> = grabs::near(now[3], 3.5 * u).into_iter().filter(|e| *e != player).map(|e| (e, grabs::bones(e))).collect();
-    // The point first, then down to the guard. The fist only when the hand goes where the knuckles look and the blade does not
-    // swing with it: in a cut the fist is as fast as the blade and as near, so nearly every cut would pass for a punch.
     let m = dash::motion();
     let punch = m.fist > 0.8 && m.point < m.hand * 1.6;
-    // A swing or a thrust that is meant as one reaches as far as his own hand does: the drawn one stops at a body's skin, and a
-    // blade that stands still there would be no blow. Everything along his arm and the blade is met.
     let meant = dash::meant();
     if !punch && meant != dash::Move::None {
         let from = sub(camera().pos, [0.0, 0.25 * u, 0.0]);
@@ -421,15 +343,12 @@ unsafe fn strike(player: usize, old: &[V3; 4], now: &[V3; 4], walked: V3, dt: f3
     for n in if punch { [3, 2, 1, 0] } else { [2, 1, 0, 3] } {
         if n == 3 && !punch { continue; }
         let d = sub(now[n], old[n]);
-        // his own walking is not a swing
         let v = mul(sub(d, walked), 1.0 / dt / u);
         let (speed, way) = (len(v), len(d));
         let least = if n == 3 { c.knife_punch_speed } else { c.knife_speed };
-        // (faster than an arm: the tracking jumped)
         if speed < least || speed > 25.0 || way < 1e-4 || n == 3 && (dot(v, blade) / speed).abs() > 0.7 { continue; }
         let dir = mul(d, 1.0 / way);
         let r = if n == 3 { 0.05 } else { 0.015 } * u;
-        // the bone of a creature that is nearest to this point's way and to the blade itself
         let mut best: Option<(f32, usize, V3)> = None;
         for (e, b) in &near {
             for p in b {
@@ -439,12 +358,10 @@ unsafe fn strike(player: usize, old: &[V3; 4], now: &[V3; 4], walked: V3, dt: f3
             }
         }
         if c.log_knife > 1.0 { log(&format!("[swing] point {n} {speed:.1} m/s at {:.2?}: {} near, the nearest bone {:.2} m", now[n], near.len(), best.map_or(99.0, |x| x.0 / u))); }
-        // in a swing or a thrust that is meant as one, a chest is wider than a bone
         let flesh = if dash::meant() != dash::Move::None { c.knife_flesh.max(0.30) } else { c.knife_flesh } * u;
         let (hit, at, body) = match best.filter(|x| x.0 < flesh) {
             Some((_, e, p)) => (e, p, true),
             None => match scene.meets(old[n], dir, r, way) {
-                // a creature's body has shapes of its own for the physics: what is met this near one of its bones is it
                 Some((h, _)) => match near.iter().flat_map(|(e, b)| b.iter().map(move |p| (len(sub(*p, h.p)), *e, *p))).min_by(|a, b| a.0.total_cmp(&b.0)).filter(|x| x.0 < 0.35 * u) {
                     Some((_, e, p)) => (e, p, true),
                     None => (h.actor, h.p, false),
@@ -462,14 +379,12 @@ unsafe fn strike(player: usize, old: &[V3; 4], now: &[V3; 4], walked: V3, dt: f3
         };
         log(&format!("[knife] {kind} at {speed:.1} m/s into {} {hit:x}, point {n}, along the blade {into:.2}", if body { "somebody" } else { "a thing" }));
         let along = if kind == "thrust" { blade } else { dir };
-        // (a line that begins inside a body does not meet it: from well outside, through the bone)
         let back = if body { 0.7 } else { 0.22 } * u;
         return Some((hit, Blow { from: sub(at, mul(along, back)), along, far: back + 0.25 * u, power, push, feel, cut: body && kind == "slash" }));
     }
     None
 }
 
-/// The blow's line met nothing (it went by a bone that lies outside the body's shapes): once more, at its middle.
 unsafe fn again(player: usize, who: usize) {
     let u = crate::body::units();
     let b: Vec<V3> = grabs::bones(who);
@@ -484,14 +399,12 @@ unsafe fn again(player: usize, who: usize) {
 }
 
 thread_local! { static BLOW: Cell<Option<(V3, V3, f32, f32)>> = const { Cell::new(None) }; }
-/// The game's own blow, with the place, direction and weight worked out here.
 unsafe fn blow(player: usize, b: &Blow) {
     let f: unsafe extern "system" fn(usize) = std::mem::transmute(exe(PUNCH));
     BLOW.set(Some((b.from, b.along, b.far, b.push)));
     f(player);
     BLOW.set(None);
 }
-/// The game is about to make a bullet: from, along, its weights (damage twice, push; +0x28 and +0x38 how far).
 pub unsafe fn shape(from: usize, along: usize, weights: usize) {
     let Some((p, d, far, push)) = BLOW.get() else { return };
     wr(from, p);
@@ -503,7 +416,6 @@ pub unsafe fn shape(from: usize, along: usize, weights: usize) {
     wr(weights + 0x38, far + 0.1);
 }
 
-/// Who is on a straight line (the mod's own way to ask the game; its fists use it too): living things and bodies.
 pub unsafe fn on_line(player: usize, from: V3, to: V3) -> Vec<usize> {
     let f: unsafe extern "system" fn(*mut usize, usize, *const V3, *const V3) -> usize = std::mem::transmute(modv(ON_LINE));
     let mut out = [0usize; 12];
@@ -511,7 +423,6 @@ pub unsafe fn on_line(player: usize, from: V3, to: V3) -> Vec<usize> {
     out[..out[8].min(8)].iter().copied().filter(|e| *e != player && object(*e, 0x900)).collect()
 }
 
-/// (log_knife = 2, for tests: who is round him, from a ring of lines every second)
 unsafe fn around(player: usize) {
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
     let mut l = LAST.lock().unwrap_or_else(|e| e.into_inner());
@@ -531,12 +442,8 @@ unsafe fn around(player: usize) {
     log(&format!("[around] feet {feet:.2?}: {} {}", t.len(), t.join(" | ")));
 }
 
-// ---------------------------------------------------------------- to hear
-/// the game's own sounds of something sharp going through the air
 const SWINGS: [&str; 4] = ["monsters\\arahnid\\arahnid_swing1", "monsters\\arahnid\\arahnid_swing2", "monsters\\arahnid\\arahnid_swing3", "monsters\\arahnid\\arahnid_swing4"];
-/// When the last cut into a body was heard: a swing heard just after it would stop its sound (one of his files plays at a time).
 static HIT: Mutex<Option<Instant>> = Mutex::new(None);
-/// A swing or a thrust begins. A file of his own (knife_swing.wav, knife_thrust.wav beside this DLL) comes before the game's.
 pub unsafe fn heard(player: usize, hand: usize, thrust: bool) {
     let loud = cfg::get().knife_sound;
     if loud <= 0.0 { return; }

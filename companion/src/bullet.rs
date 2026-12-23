@@ -1,6 +1,3 @@
-//! 10 - faster bullets. A bullet is an object that flies: the game moves it by speed x time every frame and checks the whole
-//! stretch, so a faster one skips nothing. Its speed (+0x14) is the weapon's times the ammunition's; the factor goes in
-//! while the bullet is being made, before its tracer is given the same speed. Damage does not come from the speed.
 use crate::{cfg, game::*, log, m::*};
 use std::cell::Cell;
 use std::sync::Mutex;
@@ -8,21 +5,16 @@ use std::sync::Mutex;
 const SPEED: usize = 0x14;
 const AT: usize = 0x380;
 const FLOWN: usize = 0x3c0;
-/// who fired it: links to entities (their address + 0xe0)
 const BY: [usize; 3] = [0x3a0, 0x3a8, 0x3b0];
-/// slower than this is no bullet: the ejected casings come this way too, at 3 m/s
 const SLOW: f32 = 50.0;
 thread_local! { static NEW: Cell<bool> = const { Cell::new(false) }; }
 
-/// around the making of a bullet
 pub unsafe fn make(f: impl FnOnce() -> usize) -> usize {
     NEW.set(true);
     let b = f();
-    // (no tracer step on the way: now, then)
     faster(b);
     b
 }
-/// before its flight starts; also called for bullets long in the air, which are left alone
 pub unsafe fn faster(b: usize) {
     if !NEW.replace(false) || !ok_ptr(b) { return; }
     let c = cfg::get();
@@ -45,7 +37,6 @@ pub unsafe fn faster(b: usize) {
 }
 
 static WATCH: Mutex<(usize, u32, V3, Option<std::time::Instant>)> = Mutex::new((0, 0, [0.0; 3], None));
-/// With log_gun = 1: where the last bullet is, a few frames long.
 pub unsafe fn watch() {
     let mut w = WATCH.lock().unwrap_or_else(|e| e.into_inner());
     if w.0 == 0 || !crate::craft::readable(w.0, 0x450) { return; }

@@ -1,5 +1,3 @@
-//! For finding faults: the place in the game (or in here) where an access violation happens, and who called, into the log.
-//! Only with log_faults = 1. The game's own handling goes on as it would.
 use crate::{game, log};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -15,12 +13,10 @@ fn place(a: usize) -> Option<String> {
 }
 unsafe extern "system" fn on_fault(p: *const Pointers) -> i32 {
     let r = &*(*p).record;
-    // (0x406d1388: a thread gets its name; 0x4001000a and 0x40010006: text for a debugger)
     if matches!(r.code, 0x406d_1388 | 0x4001_000a | 0x4001_0006) { return 0; }
     let c = (*p).context;
     let reg = |o: usize| (c.add(o) as *const usize).read_unaligned();
     let sp = reg(0x98);
-    // `alive` tries memory in just this way, inside Windows: those are no faults
     let at = match place(r.at) {
         Some(a) => a,
         None if r.code == 0xc000_0005 && r.at > 0x7ff0_0000_0000 => return 0,
@@ -32,7 +28,6 @@ unsafe extern "system" fn on_fault(p: *const Pointers) -> i32 {
         if !game::alive(sp + i * 8, 8) { break; }
         if let Some(x) = place(game::rd(sp + i * 8)) { by.push(x); if by.len() == 24 { break; } }
     }
-    // a call without end: who began it is at the other end of the stack
     if r.code == 0xc000_00fd {
         let base: usize;
         std::arch::asm!("mov {}, gs:[8]", out(reg) base);

@@ -1,25 +1,19 @@
-//! The hand that holds a surface: it stays where it took hold, its palm turned to the surface, and every finger closes
-//! until it touches something (the mod closes fingers on props only).
 use crate::{body, cfg, climb, game::*, log, m::*};
 use std::sync::Mutex;
 use std::time::Instant;
 
 const HAND: [usize; 2] = [21, 46];
-/// first joints, thumb first; each finger is three bones in a row
 const ROOT: [[usize; 5]; 2] = [[4, 7, 10, 13, 16], [29, 32, 35, 38, 41]];
-/// the mod's resting hand: the first joints (the other joints only bend)
 const REST: [[Q; 5]; 2] = [
     [[-0.707, 0.058, -0.267, 0.653], [0.038, -0.109, 0.018, 0.993], [0.051, -0.099, 0.011, 0.994], [0.087, -0.160, -0.020, 0.983], [0.083, -0.194, -0.012, 0.977]],
     [[0.676, 0.091, 0.284, 0.674], [-0.038, -0.139, -0.017, 0.989], [-0.051, -0.127, -0.009, 0.991], [-0.084, -0.174, 0.019, 0.981], [-0.078, -0.194, 0.007, 0.978]],
 ];
-/// bend of the three joints at curl 0 and 1, degrees (over the resting first joint)
 const THUMB: [(f32, f32); 3] = [(-8.0, 18.0), (4.0, 45.0), (2.0, 50.0)];
 const FINGER: [(f32, f32); 3] = [(-16.0, 62.0), (4.0, 98.0), (3.0, 62.0)];
 const STEPS: usize = 14;
 
 #[derive(Clone, Copy)]
 struct Pin {
-    /// the wrist and two of its axes (along the fingers, out of the palm), world
     p: V3,
     x: V3,
     z: V3,
@@ -31,14 +25,12 @@ struct Pin {
 }
 struct S {
     pin: [Option<Pin>; 2],
-    /// 0 = the mod's hand, 1 = the pinned one
     w: [f32; 2],
     last: Option<Instant>,
 }
 static ST: Mutex<S> = Mutex::new(S { pin: [None; 2], w: [0.0; 2], last: None });
 
 fn norm(v: V3) -> V3 { mul(v, 1.0 / len(v).max(1e-6)) }
-/// in the engine's (conjugate) convention, from the axes
 fn quat_of(x: V3, z: V3) -> Q {
     let x = norm(x);
     let z = norm(sub(z, mul(x, dot(z, x))));
@@ -67,14 +59,12 @@ fn nlerp(a: Q, b: Q, t: f32) -> Q {
     let n = q.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-6);
     q.map(|x| x / n)
 }
-/// a bend of the finger toward the palm
 fn bend(deg: f32) -> Q { let h = deg.to_radians() * 0.5; [0.0, h.sin(), 0.0, h.cos()] }
 fn joint(side: usize, f: usize, j: usize, c: f32) -> Q {
     let (a, b) = if f == 0 { THUMB[j] } else { FINGER[j] };
     let q = bend(a + (b - a) * c);
     if j == 0 { chain(conj(REST[side][f]), q) } else { q }
 }
-/// turn v by the smallest turn that brings a onto b, no more than `most` degrees
 fn turn(v: V3, a: V3, b: V3, most: f32) -> V3 {
     let ax = cross(a, b);
     let l = len(ax);
@@ -88,7 +78,6 @@ fn dir_world(e: &[[f32; 4]; 4], d: V3) -> V3 {
     std::array::from_fn(|i| e[0][i] * d[0] + e[1][i] * d[1] + e[2][i] * d[2])
 }
 
-/// Before the arms are solved: the pinned wrist is their target.
 pub unsafe fn before_arms(pose: usize) {
     let Some(k) = Skel::get() else { return };
     if k.pose != pose { return; }
@@ -116,7 +105,6 @@ pub unsafe fn before_arms(pose: usize) {
     }
 }
 
-/// a bone's final matrix: rows with its axes in the columns and its place last, model space
 #[derive(Clone, Copy)]
 pub struct M {
     pub x: V3,
@@ -145,8 +133,6 @@ impl M {
     fn q(&self) -> Q { quat_of(self.x, self.z) }
 }
 
-/// After the bones' final matrices are made and the mod has set the wrists: the wrist's place and turn, and the fingers.
-/// `locals` says whose bones these are; the matrices lie 0x90 apart, by bone id.
 pub unsafe fn after_matrices(locals: usize, mats: usize) {
     let Some(k) = Skel::get() else { return };
     if k.locals != locals || !ok_ptr(mats) { return; }
@@ -154,7 +140,6 @@ pub unsafe fn after_matrices(locals: usize, mats: usize) {
     crate::arms::to_hands(&k, mats, pinned());
     crate::knife::after_matrices(&k, mats);
 }
-/// the hands that are on a surface now
 fn pinned() -> [bool; 2] {
     let s = ST.lock().unwrap_or_else(|e| e.into_inner());
     [0, 1].map(|i| s.pin[i].is_some() && s.w[i] > 0.0)
@@ -173,13 +158,10 @@ unsafe fn grips(k: &Skel, mats: usize) {
             if cfg::get().climb_hands <= 0.0 { continue; }
             let (x, z) = (dir_world(&e, cur.x), dir_world(&e, cur.z));
             let n = norm(h.n);
-            // the palm to the surface
             let x = turn(x, z, mul(n, -1.0), 180.0);
-            // on a wall the fingers point up, as a man's do; on a top, where the hand points
             let x = if n[1].abs() < 0.6 { add(mul(x, 0.6), [0.0, 1.0, 0.0]) } else { x };
             let z = mul(n, -1.0);
             let x = norm(sub(x, mul(z, dot(x, z))));
-            // and onto it: only along its normal
             let w = to_world(&e, cur.p);
             let palm = add(w, add(mul(x, 0.075 * u), mul(z, 0.030 * u)));
             let off = dot(sub(palm, h.p), n).clamp(-0.25 * u, 0.25 * u);
@@ -193,7 +175,6 @@ unsafe fn grips(k: &Skel, mats: usize) {
         let want = quat_of(dir_to_model(&e, p.x), dir_to_model(&e, p.z));
         let at = add(mul(cur.p, 1.0 - w), mul(to_model(&e, p.p), w));
         let new = M::of(nlerp(cur.q(), want, w), at);
-        // each finger's joints as they are: their own turns and lengths
         let mut own = [[M { x: [0.0; 3], y: [0.0; 3], z: [0.0; 3], p: [0.0; 3] }; 3]; 5];
         for f in 0..5 {
             let mut par = cur;
@@ -203,11 +184,9 @@ unsafe fn grips(k: &Skel, mats: usize) {
                 par = m;
             }
         }
-        // what hangs on the hand comes along
         let t = new.then(&cur.inv());
         for b in k.under(HAND[i]) { t.then(&M::read(mat(b))).write(mat(b)); }
         new.write(mat(HAND[i]));
-        // the fingers: closed once the wrist has arrived, again a few times while it settles
         if w >= 1.0 && p.closed < 6 && p.since.elapsed().as_secs_f32() > 0.10 + 0.02 * p.closed as f32 {
             p.closed += 1;
             if let Some(c) = close(&e, i, &new, &own, u) {
@@ -215,7 +194,6 @@ unsafe fn grips(k: &Skel, mats: usize) {
                 if p.closed == 6 { log(&format!("[fingers] {} hand closed: thumb {:.2}, {:.2} {:.2} {:.2} {:.2}", ["left", "right"][i], c[0], c[1], c[2], c[3], c[4])); }
             }
         }
-        // toward the curl found, not at once
         for f in 0..5 { p.now[f] += (p.curl[f] - p.now[f]).clamp(-0.12, 0.12); }
         s.pin[i] = Some(p);
         for f in 0..5 {
@@ -229,13 +207,11 @@ unsafe fn grips(k: &Skel, mats: usize) {
     }
 }
 
-/// How far each finger bends before it meets something.
 unsafe fn close(e: &[[f32; 4]; 4], side: usize, hand: &M, own: &[[M; 3]; 5], u: f32) -> Option<[f32; 5]> {
     let sc = climb::Scene::lock()?;
     let mut out = [0.0; 5];
     for f in 0..5 {
         let tip = if f == 0 { 0.026 } else { 0.022 };
-        // points along the last two bones, in the world
         let at = |c: f32| -> [V3; 4] {
             let mut b = *hand;
             let mut o = [[0.0; 3]; 4];
@@ -265,7 +241,6 @@ unsafe fn close(e: &[[f32; 4]; 4], side: usize, hand: &M, own: &[[M; 3]; 5], u: 
         }
         out[f] = c.min(0.92);
     }
-    // a finger beside one that rests on something does not make a fist of its own
     let raw = out;
     for f in 1..5 {
         let lo = raw[if f > 1 { f - 1 } else { 2 }].min(raw[if f < 4 { f + 1 } else { 3 }]);
