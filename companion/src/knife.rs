@@ -3,13 +3,14 @@ use std::cell::Cell;
 use std::sync::Mutex;
 use std::time::Instant;
 
-const RECORD: usize = 0xc42878 + 9 * 0x80;
+pub(crate) const TABLE: usize = 0xc42878;
+pub(crate) const RECORD: usize = TABLE + 9 * 0x80;
 const COUNTED: usize = 0x580;
 const MODEL: usize = 0x688;
 const SHOWING: usize = 0xbf040d;
 const KNIFE: u8 = 0;
 const OTHERS: [u8; 3] = [13, 25, 3];
-const BAG: usize = 0xe84ec6;
+pub(crate) const BAG: usize = 0xe84ec6;
 unsafe fn bag() -> bool { rd::<u8>(modv(BAG)) != 0 }
 static WORN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const TAP: f32 = 0.25;
@@ -57,6 +58,32 @@ pub unsafe fn worn(at: usize, yes: usize) -> usize {
         _ => yes,
     }
 }
+pub unsafe fn belt(at: usize, shown: usize) -> usize {
+    if !on() { return shown; }
+    match rd::<u8>(at + 9) {
+        KNIFE => {
+            let y = !bag() || shown as u8 != 0 || st().hand.is_some();
+            WORN.store(y, std::sync::atomic::Ordering::Relaxed);
+            shown & !0xff | y as usize
+        }
+        n if OTHERS.contains(&n) && !bag() => shown & !0xff,
+        _ => shown,
+    }
+}
+pub unsafe fn belt_instead(at: usize, item: usize) -> bool {
+    if !on() || rd::<u8>(at + 9) != KNIFE || bag() { return false; }
+    let s: usize = rd(modv(HANDS));
+    if ok_ptr(s) {
+        let h = build().hands;
+        for i in 0..2 {
+            let r = s + 0xcf8 + i * h.step;
+            if rd::<u8>(r + h.held) != 0 && rd::<usize>(r + h.item) == item { return false; }
+        }
+    }
+    static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) { log("[knife] throwing knives carried: the belt shows the combat knife all the same"); }
+    true
+}
 const TRENCH: &str = "dynamic\\objects\\knives\\knive_01";
 const TRENCH_TURN: f32 = 90.0;
 const TRENCH_MOVE: f32 = 0.13;
@@ -68,14 +95,25 @@ unsafe fn fitted(p: P7) -> P7 {
     let (s, c) = (TRENCH_TURN.to_radians() * 0.5).sin_cos();
     gun::compose(p, P7 { p: [0.0, 0.0, TRENCH_MOVE], q: [0.0, 0.0, s, c] })
 }
+const COPY_SCALE: f32 = 1.2;
+const COPY_MOVE_UP: f32 = 0.05;
+unsafe fn fitted_held(p: P7, down: bool) -> P7 {
+    let p = fitted(p);
+    if build().copies.is_none() || !trench_shows() || down { return p; }
+    gun::compose(p, P7 { p: [0.0, 0.0, COPY_MOVE_UP], q: [0.0, 0.0, 0.0, 1.0] })
+}
 const SHOWN: usize = 0x5e0;
 struct Models {
     part: usize,
     own: usize,
     trench: usize,
     was_trench: bool,
+    copy_entry: usize,
+    copy_own: usize,
+    copy_ref: bool,
 }
-static MODELS: Mutex<Models> = Mutex::new(Models { part: 0, own: 0, trench: 0, was_trench: false });
+const NO_MODELS: Models = Models { part: 0, own: 0, trench: 0, was_trench: false, copy_entry: 0, copy_own: 0, copy_ref: false };
+static MODELS: Mutex<Models> = Mutex::new(NO_MODELS);
 static AT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 unsafe fn refs<'a>(m: usize) -> &'a std::sync::atomic::AtomicI32 { &*((m + 0x14) as *const std::sync::atomic::AtomicI32) }
@@ -100,8 +138,14 @@ pub unsafe fn ends(part: usize) {
     let mut m = MODELS.lock().unwrap_or_else(|e| e.into_inner());
     if part == 0 || m.part != part { return; }
     if rd::<usize>(part + SHOWN) == m.trench && m.own != 0 { wr(part + SHOWN, m.own); }
+    if let Some(c) = build().copies {
+        if m.copy_entry != 0 && alive(m.copy_entry, c.step) && rd::<usize>(m.copy_entry + c.model) == m.trench && m.copy_ref {
+            wr(m.copy_entry + c.model, m.copy_own);
+            let_go(m.trench);
+        }
+    }
     if m.trench != m.own { let_go(m.trench); }
-    *m = Models { part: 0, own: 0, trench: 0, was_trench: false };
+    *m = NO_MODELS;
     TRENCH_SHOWS.store(false, std::sync::atomic::Ordering::Relaxed);
     log("[knife] its model is taken down with the level");
 }
@@ -124,6 +168,8 @@ unsafe fn models() {
     }
     let on_bag = bag() && st().hand.is_none();
     let want = if on_bag || thrown(it) { m.own } else { m.trench };
+    let trench = want == m.trench;
+    if let Some(c) = build().copies { belt_copy(&mut m, c, trench); }
     if rd::<usize>(part + SHOWN) != want {
         wr(part + SHOWN, want);
         m.was_trench = want != m.own;
@@ -133,7 +179,8 @@ unsafe fn models() {
 }
 unsafe fn thrown(item: usize) -> bool {
     let at = AT.load(std::sync::atomic::Ordering::Relaxed);
-    alive(at + 0x1e03, 1) && rd::<u8>(at + 0x1e03) == KNIFE && rd::<u16>(item + 0xa80) > 0
+    let Some(o) = build().throwable else { return false };
+    alive(at + o, 1) && rd::<u8>(at + o) == KNIFE && rd::<u16>(item + 0xa80) > 0
 }
 
 pub unsafe fn draw(at: usize, item: usize, f: impl Fn(usize) -> usize) -> usize {
@@ -149,16 +196,81 @@ pub unsafe fn draw(at: usize, item: usize, f: impl Fn(usize) -> usize) -> usize 
     HELD.set(None);
     r
 }
+thread_local! { static COPY: Cell<bool> = const { Cell::new(false) }; }
+pub unsafe fn held_state(at: usize) -> Option<[u8; 0x50]> {
+    if !on() || rd::<u8>(at + 9) != KNIFE || build().copies.is_none() { return None; }
+    let (hand, turn) = { let s = st(); (s.hand, s.turn) };
+    let p = pose(hand?, turn)?;
+    let mut s = [0u8; 0x50];
+    std::ptr::copy_nonoverlapping(&p as *const P7 as *const u8, s.as_mut_ptr().add(0x24), 28);
+    s[0x40] = 1;
+    Some(s)
+}
+pub fn knife_item() -> Option<usize> { unsafe { item() } }
+pub unsafe fn draw_copy(_at: usize, f: impl Fn() -> usize) -> usize {
+    let (hand, turn) = { let s = st(); (s.hand, s.turn) };
+    if let Some(i) = hand { HELD.set(pose(i, turn)); }
+    OTHER.set(true);
+    COPY.set(true);
+    let r = f();
+    COPY.set(false);
+    OTHER.set(false);
+    HELD.set(None);
+    r
+}
+unsafe fn knife_copy(c: Copies) -> Option<usize> {
+    let at = AT.load(std::sync::atomic::Ordering::Relaxed);
+    if !alive(at.wrapping_sub(0x10) + c.belt, 2) || rd::<u8>(at - 0x10 + c.belt + 1) == 0 { return None; }
+    let id = rd::<u8>(at - 0x10 + c.belt) as usize;
+    let n: usize = rd(mod_here(c.count_at));
+    let e = mod_here(c.list) + id * c.step;
+    (id < n && alive(e, c.step)).then_some(e)
+}
+unsafe fn belt_copy(m: &mut Models, c: Copies, trench: bool) {
+    let Some(e) = knife_copy(c) else { return };
+    let here: usize = rd(e + c.model);
+    if e != m.copy_entry || here != m.trench && here != m.copy_own {
+        if !is_model(here) { return; }
+        (m.copy_entry, m.copy_own, m.copy_ref) = (e, here, false);
+    }
+    let want = if trench && is_model(m.trench) && m.trench != m.copy_own { m.trench } else { m.copy_own };
+    if here == want { return; }
+    if want == m.trench && !m.copy_ref { refs(m.trench).fetch_add(1, std::sync::atomic::Ordering::SeqCst); m.copy_ref = true; }
+    wr(e + c.model, want);
+    if want != m.trench && here == m.trench && m.copy_ref { let_go(m.trench); m.copy_ref = false; }
+}
+pub unsafe fn copy_show(id: usize, place: usize, f: impl Fn(usize) -> usize) -> usize {
+    let Some(c) = build().copies else { return f(place) };
+    let at = AT.load(std::sync::atomic::Ordering::Relaxed);
+    if !on() || !alive(at.wrapping_sub(0x10) + c.belt, 8) || bag() { return f(place); }
+    let (base, id) = (at - 0x10, id as u8 as usize);
+    let hidden = [0u8; 0x40];
+    if rd::<u8>(base + c.belt + 1) != 0 && id == rd::<u8>(base + c.belt) as usize {
+        if st().hand.is_some() { return f(hidden.as_ptr() as usize); }
+        if rd::<u8>(place + 0x30) != 0 { return f(place); }
+        let mut out = [0u8; 0x100];
+        let where_: unsafe extern "system" fn(usize, usize) -> usize = std::mem::transmute(mod_here(c.place));
+        return f(where_(at, out.as_mut_ptr() as usize));
+    }
+    if cfg::get().throwables_at_hip > 0.0 {
+        for i in 1..4 {
+            if rd::<u8>(base + c.belt + 2 * i + 1) != 0 && id == rd::<u8>(base + c.belt + 2 * i) as usize { return f(hidden.as_ptr() as usize); }
+        }
+    }
+    f(place)
+}
 pub unsafe fn bone(out: usize) {
     if OTHER.get() && rd::<u8>(out + 2) == 0 { wr(out, 0u16); wr(out + 2, 1u8); }
 }
 pub unsafe fn order(o: usize, n: usize) {
     if !on() || item() != Some(rd(o + 0x10)) { return; }
     if let Some(p) = HELD.get() {
+        let down = st().down;
         wr(o + 0x170, 0u8);
         wr(o + 0x1b4, 0u8);
-        wr(o + 0x178, fitted(p));
+        wr(o + 0x178, fitted_held(p, down));
         wr(o + 0x194, 1u8);
+        if COPY.get() { wr(o + 0x1f4, rd::<f32>(o + 0x1f4) * COPY_SCALE); }
         st().number = Some(n as u8 as usize);
     } else if rd::<u8>(o + 0x1b4) != 0 {
         let body: usize = rd(o + 0x148);
@@ -171,11 +283,11 @@ pub unsafe fn order(o: usize, n: usize) {
         wr(o + 0x198, fitted(rd::<P7>(o + 0x198)));
     }
 }
-const KEPT: usize = 0xc6ce70;
+pub(crate) const KEPT: usize = 0xc6ce70;
 pub unsafe fn after_matrices(k: &Skel, mats: usize) {
     if !on() { return; }
-    let (i, turn, n) = { let s = st(); let Some(i) = s.hand else { return }; (i, s.turn, s.number) };
-    let (Some(p), Some(n)) = (pose(i, turn).map(|p| fitted(p)), n) else { return };
+    let (i, turn, n, down) = { let s = st(); let Some(i) = s.hand else { return }; (i, s.turn, s.number, s.down) };
+    let (Some(p), Some(n)) = (pose(i, turn).map(|p| fitted_held(p, down)), n) else { return };
     let at = modv(KEPT) + n * 0x458;
     let old: P7 = rd(at + 0xa8 + 0x178);
     if cfg::get().log_knife > 1.0 {
@@ -193,7 +305,7 @@ pub unsafe fn after_matrices(k: &Skel, mats: usize) {
     give(at + 0x50);
 }
 
-const PUNCHING: usize = 0x2aa60a;
+pub(crate) const PUNCHING: usize = 0x2aa60a;
 pub unsafe fn fists(out: usize) {
     if !on() { return; }
     let Some(i) = st().hand else { return };

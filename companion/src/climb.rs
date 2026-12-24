@@ -126,14 +126,16 @@ static ST: Mutex<S> = Mutex::new(S {
 pub unsafe fn hand(i: usize) -> Option<(V3, Q, V3, bool)> {
     let s: usize = rd(modv(HANDS));
     if !ok_ptr(s) { return None; }
-    let r = s + 0xcf8 + i * 0xb0;
-    if rd::<u8>(r + 0x480) == 0 { return None; }
-    let (p, q, raw): (V3, Q, V3) = (rd(r + 0x4a0), rd(r + 0x4ac), rd(r + 0x4bc));
-    (fin(p) && fin(raw)).then_some((p, q, raw, rd::<u8>(r + 0x528) == 0 && rd::<u8>(r + 0x529) == 2))
+    let h = build().hands;
+    let r = s + 0xcf8 + i * h.step;
+    if rd::<u8>(r + h.there) == 0 { return None; }
+    let (p, q, raw): (V3, Q, V3) = (rd(r + h.pose), rd(r + h.turn), rd(r + h.raw));
+    (fin(p) && fin(raw)).then_some((p, q, raw, rd::<u8>(r + h.held) == 0 && rd::<u8>(r + h.how) == 2))
 }
 unsafe fn origin() -> Option<V3> {
     let s: usize = rd(modv(HANDS));
-    (ok_ptr(s) && rd::<u8>(s + 0x1514) != 0).then(|| rd(s + 0x14f8))
+    let h = build().hands;
+    (ok_ptr(s) && rd::<u8>(s + h.origin_set) != 0).then(|| rd(s + h.origin))
 }
 fn flat(v: V3) -> V3 {
     let l = (v[0] * v[0] + v[2] * v[2]).sqrt();
@@ -446,9 +448,8 @@ unsafe fn eye_over_feet(eye: V3, feet: V3, s: &mut S) -> f32 {
 }
 
 pub unsafe fn after_step(ctrl: usize, dt: f32) {
+    let Some(player) = walk::is_player(ctrl) else { return };
     let mut s = ST.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(k) = Skel::get() else { return };
-    if walk::controller(k.entity) != Some(ctrl) { return; }
     s.stands = walk::air_state(ctrl) < 2;
     vault::solid(ctrl, s.over.is_none());
     let u = crate::body::units();
@@ -462,7 +463,7 @@ pub unsafe fn after_step(ctrl: usize, dt: f32) {
         }
         return;
     };
-    let p: V3 = rd(k.entity + 0x130);
+    let p: V3 = rd(player + 0x130);
     let dt = dt.clamp(0.004, 0.05);
     let d = sub(t, add(p, mul(add(s.sent[0], s.sent[1]), dt)));
     let mut v = mul(d, 0.7 / dt);

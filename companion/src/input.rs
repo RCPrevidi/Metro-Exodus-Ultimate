@@ -134,6 +134,13 @@ unsafe fn bind(g: *const xr::ActionStateGetInfo) -> Option<String> {
         m.binds.get(&xr::Handle::into_raw((*g).action)).and_then(|v| v.iter().find(|p| p.starts_with(&sub))).cloned()
     })
 }
+unsafe fn only_click(g: *const xr::ActionStateGetInfo, hand: &str) -> bool {
+    with(|m| {
+        m.binds.get(&xr::Handle::into_raw((*g).action)).is_some_and(|v| {
+            v.iter().filter(|p| p.contains(hand)).all(|p| p.ends_with("/thumbstick/click") || p.ends_with("/trackpad/click"))
+        })
+    })
+}
 pub unsafe extern "system" fn get_float(s: xr::Session, g: *const xr::ActionStateGetInfo, out: *mut xr::ActionStateFloat) -> xr::Result {
     let r = FLOAT.get().unwrap()(s, g, out);
     if let Some(p) = bind(g) {
@@ -149,9 +156,21 @@ pub unsafe extern "system" fn get_bool(s: xr::Session, g: *const xr::ActionState
     let r = BOOL.get().unwrap()(s, g, out);
     if let Some(p) = bind(g) {
         let v = (*out).current_state == xr::TRUE;
+        if p.ends_with("/left/input/x/click") && crate::saves::x_button(v) && r == xr::Result::SUCCESS {
+            (*out).current_state = xr::FALSE;
+            (*out).changed_since_last_sync = xr::FALSE;
+        }
         let click = p.ends_with("/right/input/thumbstick/click");
+        let left_click = p.ends_with("/left/input/thumbstick/click");
         let was = with(|m| m.buttons.insert(p, v)).unwrap_or(false);
-        if click && r == xr::Result::SUCCESS && crate::opens::clicked(v, was) {
+        if click && r == xr::Result::SUCCESS {
+            if v && !was { crate::drops::click(); }
+            if crate::opens::clicked(v, was, only_click(g, "/right/")) {
+                (*out).current_state = xr::FALSE;
+                (*out).changed_since_last_sync = xr::FALSE;
+            }
+        }
+        if left_click && r == xr::Result::SUCCESS && crate::cfg::get().click_throw <= 0.0 && only_click(g, "/left/") {
             (*out).current_state = xr::FALSE;
             (*out).changed_since_last_sync = xr::FALSE;
         }

@@ -12,13 +12,6 @@ const ARMS: [Arm; 2] = [Arm { upper: 24, fore: 20, hand: 21, with: [207, 209] },
 const A0: f32 = 0.33;
 const B: f32 = 0.31;
 
-fn turn(v: V3, a: V3, b: V3) -> V3 {
-    let k = cross(a, b);
-    let c = dot(a, b);
-    if c < -0.999 { return mul(v, -1.0); }
-    add(add(mul(v, c), cross(k, v)), mul(k, dot(k, v) / (1.0 + c)))
-}
-
 static PUT: Mutex<[Option<(M, Instant)>; 2]> = Mutex::new([None; 2]);
 fn none_put(i: usize) { PUT.lock().unwrap_or_else(|e| e.into_inner())[i] = None; }
 static MATS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -122,19 +115,7 @@ pub unsafe fn to_hands(k: &Skel, mats: usize, on: [bool; 2]) {
         let d = len(sub(t, s));
         if !(0.05..1.5).contains(&a0) || !(0.03..2.0).contains(&d) { continue; }
         if gap < 0.004 && (a0 - A).abs() < 0.004 { PUT.lock().unwrap_or_else(|e| e.into_inner())[i] = Some((M::read(mat(arm.fore)), Instant::now())); continue; }
-        let way = mul(sub(t, s), 1.0 / d);
-        let full = (A + B) * 0.998;
-        let e1 = if d < full {
-            let x = ((A * A - B * B + d * d) / (2.0 * d)).clamp(-A, A);
-            let h = (A * A - x * x).max(0.0).sqrt();
-            let off = sub(sub(e, s), mul(way, dot(sub(e, s), way)));
-            let l = len(off);
-            let side = if l > 0.004 { mul(off, 1.0 / l) } else {
-                let dn = sub([0.0, -1.0, 0.0], mul(way, -way[1]));
-                mul(dn, 1.0 / len(dn).max(1e-3))
-            };
-            add(s, add(mul(way, x), mul(side, h)))
-        } else { sub(t, mul(way, B)) };
+        let e1 = elbow(s, e, t, A, B);
         let a1 = len(sub(e1, s));
         let (u0, u1) = (mul(sub(e, s), 1.0 / a0), mul(sub(e1, s), 1.0 / a1.max(1e-4)));
         let f = sub(t, e);
@@ -151,7 +132,7 @@ pub unsafe fn to_hands(k: &Skel, mats: usize, on: [bool; 2]) {
             }
         }
         let long = a1 / a0;
-        let upper = |v: V3| turn(add(v, mul(u0, dot(v, u0) * (long - 1.0))), u0, u1);
+        let upper = |v: V3| turn_onto(add(v, mul(u0, dot(v, u0) * (long - 1.0))), u0, u1);
         let under_fore = k.under(arm.fore);
         let under_hand = k.under(arm.hand);
         let mut bones: Vec<usize> = k.under(arm.upper).into_iter().filter(|b| *b != arm.fore && !under_fore.contains(b)).collect();
@@ -162,7 +143,7 @@ pub unsafe fn to_hands(k: &Skel, mats: usize, on: [bool; 2]) {
             let m = M::read(mat(b));
             M { x: upper(m.x), y: upper(m.y), z: upper(m.z), p: add(s, upper(sub(m.p, s))) }.write(mat(b));
         }
-        let fore = |v: V3| turn(v, f0, f1);
+        let fore = |v: V3| turn_onto(v, f0, f1);
         for b in under_fore.into_iter().filter(|b| *b != arm.hand && !under_hand.contains(b)).chain([arm.fore]) {
             let m = M::read(mat(b));
             M { x: fore(m.x), y: fore(m.y), z: fore(m.z), p: add(e1, fore(sub(m.p, e))) }.write(mat(b));

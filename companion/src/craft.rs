@@ -12,16 +12,7 @@ pub fn made(shop: usize) {
     s.push(shop);
     if s.len() > 64 { s.remove(0); }
 }
-pub unsafe fn readable(a: usize, n: usize) -> bool {
-    extern "system" { fn ReadProcessMemory(p: isize, from: usize, to: *mut u8, n: usize, got: *mut usize) -> i32; }
-    if !ok_ptr(a) || n == 0 { return false; }
-    let (mut x, end, mut b) = (a, a + n - 1, 0u8);
-    loop {
-        if ReadProcessMemory(-1, x, &mut b, 1, std::ptr::null_mut()) == 0 { return false; }
-        if x == end { return true; }
-        x = ((x | 0xfff) + 1).min(end);
-    }
-}
+pub unsafe fn readable(a: usize, n: usize) -> bool { n > 0 && alive(a, n) }
 unsafe fn entries(shop: usize) -> Option<(usize, usize)> {
     if !readable(shop, 0x14b8) || rd::<usize>(shop) != exe(SHOP_VT) { return None; }
     let n = rd::<u16>(shop + 0xd8 + 0x1380) as usize;

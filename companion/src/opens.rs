@@ -17,15 +17,17 @@ const FLICK_SHUT: u8 = 2;
 
 fn now(t: Option<Instant>, s: f32) -> bool { t.is_some_and(|t| t.elapsed().as_secs_f32() < s) }
 
-pub fn clicked(down: bool, was: bool) -> bool {
-    if cfg::get().click_opens <= 0.0 { return false; }
+pub fn clicked(down: bool, was: bool, only: bool) -> bool {
+    let c = cfg::get();
+    let melee_off = only && c.click_melee <= 0.0;
+    if c.click_opens <= 0.0 { return melee_off; }
     let mut s = ST.lock().unwrap_or_else(|e| e.into_inner());
-    if !now(s.seen, 0.2) { return false; }
+    if !now(s.seen, 0.2) { return melee_off; }
     if down && !was && s.state == 0 { s.click = Some(Instant::now()); }
     true
 }
 
-unsafe fn opens(def: usize) -> bool {
+pub(crate) unsafe fn opens(def: usize) -> bool {
     if !alive(def, 0x10) { return false; }
     let (t, n): (usize, usize) = (rd(def), rd(def + 8));
     (5..64).contains(&n) && alive_text(t, n) && OPENS.iter().any(|o| o.len() <= n && o.iter().enumerate().all(|(i, c)| rd::<u8>(t + i) == *c))

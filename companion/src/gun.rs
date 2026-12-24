@@ -12,13 +12,13 @@ const ID: P7 = P7 { q: [0.0, 0.0, 0.0, 1.0], p: [0.0; 3] };
 type Compose = unsafe extern "system" fn(*mut P7, *const P7, *const P7) -> *mut P7;
 type Inverse = unsafe extern "system" fn(*mut P7, *const P7) -> *mut P7;
 pub unsafe fn compose(a: P7, b: P7) -> P7 {
-    let f: Compose = std::mem::transmute(modv(0x2a04b0));
+    let f: Compose = std::mem::transmute(modv(COMPOSE));
     let mut o = ID;
     f(&mut o, &a, &b);
     o
 }
 unsafe fn inverse(a: P7) -> P7 {
-    let f: Inverse = std::mem::transmute(modv(0x2a0f60));
+    let f: Inverse = std::mem::transmute(modv(INVERSE));
     let mut o = ID;
     f(&mut o, &a);
     o
@@ -51,9 +51,10 @@ static ST: Mutex<S> = Mutex::new(S { item: 0, mask: 0, main: 1, rel: [ID; 2], st
 
 unsafe fn mask(h: usize, item: usize) -> u8 {
     let mut m = 0;
+    let l = build().hands;
     for i in 0..2usize {
-        let r = h + i * 0xb0;
-        if item != 0 && rd::<u8>(r + 0x528) != 0 && rd::<u8>(r + 0x480) != 0 && rd::<usize>(r + 0x498) == item && rd::<u8>(h + 0x6d9 + i) == 0 {
+        let r = h + i * l.step;
+        if item != 0 && rd::<u8>(r + l.held) != 0 && rd::<u8>(r + l.there) != 0 && rd::<usize>(r + l.item) == item && rd::<u8>(h + l.fists + i) == 0 {
             m |= 1 << i;
         }
     }
@@ -77,7 +78,8 @@ pub unsafe fn after_place(h: usize, out: usize, item: usize) {
     if !good(&w) { return; }
     let main = (rd::<u8>(h + 0xd) & 1) as usize;
     let sup = 1 - main;
-    let hand = |i: usize| rd::<P7>(h + 0x4a0 + i * 0xb0);
+    let l = build().hands;
+    let hand = |i: usize| rd::<P7>(h + l.pose + i * l.step);
     let was = s.mask;
     s.mask = m;
     s.main = main as u8;
@@ -123,7 +125,7 @@ pub unsafe fn after_place(h: usize, out: usize, item: usize) {
     s.last = res;
     if good(&res) && (s.stock || s.back.is_some()) {
         wr(out, res);
-        for r in [h + 0x618, h + 0x678] {
+        for r in l.guns.map(|o| h + o) {
             if rd::<usize>(r) == item && rd::<u8>(r + 0x29) != 0 { wr(r + 0x2c, res); }
         }
     }

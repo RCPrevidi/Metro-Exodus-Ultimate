@@ -7,10 +7,14 @@ const AT: usize = 0x380;
 const FLOWN: usize = 0x3c0;
 const BY: [usize; 3] = [0x3a0, 0x3a8, 0x3b0];
 const SLOW: f32 = 50.0;
-thread_local! { static NEW: Cell<bool> = const { Cell::new(false) }; }
+thread_local! {
+    static NEW: Cell<bool> = const { Cell::new(false) };
+    static ALONG: Cell<V3> = const { Cell::new([0.0; 3]) };
+}
 
-pub unsafe fn make(f: impl FnOnce() -> usize) -> usize {
+pub unsafe fn make(along: usize, f: impl FnOnce() -> usize) -> usize {
     NEW.set(true);
+    if ok_ptr(along) { ALONG.set(rd(along)); }
     let b = f();
     faster(b);
     b
@@ -27,7 +31,14 @@ pub unsafe fn faster(b: usize) {
     let v: f32 = rd(b + SPEED);
     if !v.is_finite() || !(SLOW..=5000.0).contains(&v) { return; }
     if k != 1.0 { wr(b + SPEED, v * k); }
-    if c.log_gun > 0.0 { *WATCH.lock().unwrap_or_else(|e| e.into_inner()) = (b, 0, rd(b + AT), Some(std::time::Instant::now())); }
+    if c.log_gun > 0.0 {
+        *WATCH.lock().unwrap_or_else(|e| e.into_inner()) = (b, 0, rd(b + AT), Some(std::time::Instant::now()));
+        if mine {
+            let d = ALONG.get();
+            let h = (d[0] * d[0] + d[2] * d[2]).sqrt();
+            log(&format!("[bullet] his shot along pitch {:.3} yaw {:.3} deg", d[1].atan2(h).to_degrees(), d[0].atan2(d[2]).to_degrees()));
+        }
+    }
     static TOLD: Mutex<Vec<(u32, bool)>> = Mutex::new(Vec::new());
     let mut t = TOLD.lock().unwrap_or_else(|e| e.into_inner());
     if t.len() < 24 && !t.contains(&(v as u32, mine)) {

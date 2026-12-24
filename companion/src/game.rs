@@ -6,7 +6,91 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleA;
 pub static EXE: OnceLock<usize> = OnceLock::new();
 pub static MOD: OnceLock<usize> = OnceLock::new();
 pub fn exe(rva: usize) -> usize { EXE.get().unwrap() + rva }
-pub fn modv(rva: usize) -> usize { MOD.get().unwrap() + rva }
+pub fn modv(rva: usize) -> usize { MOD.get().unwrap() + moved(build().moves, rva) }
+pub fn mod_here(rva: usize) -> usize { MOD.get().unwrap() + rva }
+
+pub struct Build {
+    pub name: &'static str,
+    pub stamp: (u32, u32),
+    pub moves: &'static [(usize, usize, usize)],
+    pub hands: Hands,
+    pub throwable: Option<usize>,
+    pub belt_none: Option<usize>,
+    pub belt_some: Option<usize>,
+    pub copies: Option<Copies>,
+}
+#[derive(Clone, Copy)]
+pub struct Copies {
+    pub list: usize,
+    pub count_at: usize,
+    pub step: usize,
+    pub model: usize,
+    pub show: usize,
+    pub place: usize,
+    pub belt: usize,
+}
+#[derive(Clone, Copy)]
+pub struct Hands {
+    pub step: usize,
+    pub there: usize,
+    pub item: usize,
+    pub pose: usize,
+    pub turn: usize,
+    pub raw: usize,
+    pub held: usize,
+    pub how: usize,
+    pub guns: [usize; 2],
+    pub fists: usize,
+    pub origin: usize,
+    pub origin_set: usize,
+}
+pub static BUILDS: [Build; 2] = [
+    Build {
+        name: "0.9.4",
+        stamp: (0x6b1ee28d, 0x13c1000),
+        moves: &[],
+        hands: Hands { step: 0xb0, there: 0x480, item: 0x498, pose: 0x4a0, turn: 0x4ac, raw: 0x4bc, held: 0x528, how: 0x529,
+                       guns: [0x618, 0x678], fists: 0x6d9, origin: 0x14f8, origin_set: 0x1514 },
+        throwable: Some(0x1e03),
+        belt_none: None,
+        belt_some: None,
+        copies: None,
+    },
+    Build {
+        name: "0.9.5",
+        stamp: (0x6b2bb76b, 0x140e000),
+        moves: MOVES_095,
+        hands: Hands { step: 0xd0, there: 0x498, item: 0x4b0, pose: 0x4b8, turn: 0x4c4, raw: 0x4d4, held: 0x560, how: 0x561,
+                       guns: [0x670, 0x6d0], fists: 0x731, origin: 0x1550, origin_set: 0x156c },
+        throwable: None,
+        belt_none: Some(0x311ad0),
+        belt_some: Some(0x3115e0),
+        copies: Some(Copies { list: 0xc831e0, count_at: 0xed3e30, step: 0x210, model: 0x10, show: 0x30abd0, place: 0x30da90, belt: 0x21d0 }),
+    },
+];
+const MOVES_095: &[(usize, usize, usize)] = &[
+    (AREA_OF, 1, 0x3a5600), (AREAS, 1, 0x3a6950), (BONE_OF, 1, 0x378800), (DRAW_ORDER, 1, 0x387a00), (DRUM, 1, 0x349f90),
+    (FISTS, 1, 0x2df6e0), (FLICK, 1, 0x3713e0), (HANDLING, 1, 0x3593d0), (KICK, 1, 0x3329f0), (LIST_EMPTY, 1, 0x28bde0),
+    (LISTS_EMPTY, 1, 0x287bb0), (LOCK, 1, 0x56e5a0), (UNLOCK, 1, 0x56e6c0), (ON_BODY, 1, 0x3101d0), (ON_LINE, 1, 0x2bf6d0),
+    (PLACE, 1, 0x2d1c20), (SIGN, 1, 0x2b5240), (SWEEP, 1, 0x87b40), (USES, 1, 0x2b3e00), (WORN, 1, 0x311510),
+    (COMPOSE, 1, 0x2af8d0), (INVERSE, 1, 0x2b0380), (crate::knife::PUNCHING, 1, 0x2b9d2a),
+    (HANDS, 8, 0xece728), (crate::knife::BAG, 1, 0xece666), (MACHINES, 0x900, 0xed4878), (SKEL, 0x640, 0xc79130),
+    (LISTS_LOCK, 0x50, 0xc75480), (UNITS, 4, 0xbfcc50), (TURN_SETTINGS, 8, 0xc00678), (TURN_SPEED, 4, 0xcde5c0),
+    (TURN_STEPS, 4, 0xcde584), (crate::knife::KEPT, 0x458 * 32, 0xcb5d20), (crate::knife::TABLE, 13 * 0x80, 0xc82938),
+    (SCOPE_LISTS[0], 0xc010, 0xe5c800), (SCOPE_LISTS[1], 0xc010, 0xe68810),
+];
+pub const USED: &[usize] = &[
+    AREA_OF, AREAS, BONE_OF, DRAW_ORDER, DRUM, FISTS, FLICK, HANDLING, KICK, LIST_EMPTY, LISTS_EMPTY, LOCK, UNLOCK, ON_BODY,
+    ON_LINE, PLACE, SIGN, SWEEP, USES, WORN, COMPOSE, INVERSE, crate::knife::PUNCHING, HANDS, crate::knife::BAG, MACHINES,
+    MAG_MACHINE, MACHINES + MAG_PRESENT, SKEL, SKEL + 0x318 + 0x158, LISTS_LOCK, UNITS, TURN_SETTINGS, TURN_SPEED,
+    TURN_STEPS, crate::knife::KEPT, crate::knife::RECORD, SCOPE_LISTS[0], SCOPE_LISTS[1],
+];
+static BUILD: OnceLock<&'static Build> = OnceLock::new();
+pub fn build() -> &'static Build { BUILD.get().copied().unwrap_or(&BUILDS[0]) }
+pub fn moved(moves: &[(usize, usize, usize)], rva: usize) -> usize {
+    moves.iter().find(|(a, n, _)| rva >= *a && rva < a + n).map(|(a, _, b)| b + (rva - a)).unwrap_or(rva)
+}
+pub fn covers(moves: &[(usize, usize, usize)], rva: usize) -> bool { moves.is_empty() || moves.iter().any(|(a, n, _)| rva >= *a && rva < a + n) }
 
 pub const CAMERA: usize = 0x1769e80;
 pub const ARM_PRE_PASS: usize = 0xcff740;
@@ -37,6 +121,7 @@ pub const HEADROOM: usize = 0x17096c8;
 pub const BULLET_NEW: usize = 0x60d510;
 pub const BULLET_OFF: usize = 0x60eb10;
 pub const LOAD_PAGE: usize = 0xb3c780;
+pub const GUN_KICK: usize = 0x4b4e70;
 pub const SAVE_LIST: usize = 0x175f9d0;
 pub const SAVE_INFO: usize = 0xad48b0;
 pub const SAVE_PUSH: usize = 0x88c80;
@@ -104,16 +189,32 @@ pub const USES: usize = 0x2a46f0;
 pub const SIGN: usize = 0x2a5b30;
 pub const FLICK: usize = 0x354e70;
 pub const DRUM: usize = 0x32e860;
+pub const HANDLING: usize = 0x33d460;
+pub const MACHINES: usize = 0xe8b070;
+pub const MAG_PRESENT: usize = 0x3e8;
+pub const MAG_MACHINE: usize = 0xe8b0d0;
 pub const SWEEP: usize = 0x7e6e0;
 pub const UNITS: usize = 0xbbcc40;
 pub const SKEL: usize = 0xc390c0;
+pub const COMPOSE: usize = 0x2a04b0;
+pub const INVERSE: usize = 0x2a0f60;
+pub const KICK: usize = 0x3170d0;
 
 pub unsafe fn rd<T: Copy>(a: usize) -> T { (a as *const T).read_unaligned() }
 pub unsafe fn wr<T: Copy>(a: usize, v: T) { (a as *mut T).write_unaligned(v) }
 pub fn alive(p: usize, n: usize) -> bool {
     #[link(name = "kernel32")]
-    extern "system" { fn IsBadReadPtr(p: usize, n: usize) -> i32; }
-    ok_ptr(p) && unsafe { IsBadReadPtr(p, n) == 0 }
+    extern "system" { fn ReadProcessMemory(p: isize, from: usize, to: *mut u8, n: usize, got: *mut usize) -> i32; }
+    const PAGE: usize = 0x1000;
+    if !ok_ptr(p) { return false; }
+    if n == 0 { return true; }
+    let Some(end) = p.checked_add(n - 1) else { return false };
+    let (mut x, mut b) = (p, 0u8);
+    loop {
+        if unsafe { ReadProcessMemory(-1, x, &mut b, 1, std::ptr::null_mut()) } == 0 { return false; }
+        if x == end { return true; }
+        x = ((x | (PAGE - 1)) + 1).min(end);
+    }
 }
 pub fn alive_text(p: usize, n: usize) -> bool { alive(p & !3, n + (p & 3)) }
 pub fn object(p: usize, n: usize) -> bool {
@@ -121,6 +222,35 @@ pub fn object(p: usize, n: usize) -> bool {
 }
 
 pub fn ok_ptr(p: usize) -> bool { p > 0x10000 && p < 0x7fff_ffff_0000 && p % 4 == 0 }
+
+pub struct Slots {
+    seen: Vec<usize>,
+    yes: Vec<bool>,
+    sweep: usize,
+    again: usize,
+}
+impl Slots {
+    pub const fn new(again: usize) -> Slots { Slots { seen: Vec::new(), yes: Vec::new(), sweep: 0, again } }
+    pub fn clear(&mut self) {
+        self.seen.clear();
+        self.yes.clear();
+        self.sweep = 0;
+    }
+    pub fn swept(&mut self) { self.sweep += 1; }
+    pub fn check(&mut self, slot: usize, p: usize, full: impl FnOnce(usize) -> bool) -> bool {
+        if p == 0 { return false; }
+        if self.seen.len() <= slot {
+            self.seen.resize(slot + 1, 0);
+            self.yes.resize(slot + 1, false);
+        }
+        let in_turn = (slot + self.sweep) % self.again.max(1) == 0;
+        if self.seen[slot] == p && !self.yes[slot] && !in_turn { return false; }
+        let v = full(p);
+        self.seen[slot] = p;
+        self.yes[slot] = v;
+        v
+    }
+}
 
 unsafe fn pe(base: usize) -> (u32, u32) {
     let nt = base + rd::<u32>(base + 0x3c) as usize;
@@ -132,11 +262,17 @@ pub fn check() -> Result<(), String> {
         let m = GetModuleHandleA(PCSTR(c"MetroExodusVR.dll".as_ptr() as *const u8)).map_err(|_| "MetroExodusVR.dll is not loaded".to_string())?.0 as usize;
         let (gp, mp) = (pe(g), pe(m));
         crate::log(&format!("[build] game stamp {:08x} size {:x}, mod stamp {:08x} size {:x}", gp.0, gp.1, mp.0, mp.1));
-        if gp != GAME_BUILD || mp != MOD_BUILD {
-            return Err("not the builds this add-on was made for (Steam 1.0.0.7 with mod 0.9.4)".into());
+        let b = BUILDS.iter().find(|b| b.stamp == mp);
+        let Some(b) = b.filter(|_| gp == GAME_BUILD) else {
+            return Err("not the builds this add-on was made for (Steam 1.0.0.7 with mod 0.9.4 or 0.9.5)".into());
+        };
+        if let Some(a) = USED.iter().find(|a| !covers(b.moves, **a)) {
+            return Err(format!("mod {}: no place known for {a:x}", b.name));
         }
         let _ = EXE.set(g);
         let _ = MOD.set(m);
+        let _ = BUILD.set(b);
+        crate::log(&format!("[build] mod {}", b.name));
         Ok(())
     }
 }
@@ -158,6 +294,7 @@ pub struct Bone {
     pub p: V3,
 }
 impl Skel {
+    pub unsafe fn named() -> usize { rd::<usize>(modv(SKEL)) }
     pub unsafe fn get() -> Option<Skel> {
         let b = modv(SKEL);
         let p = |o: usize| rd::<usize>(b + o);
@@ -247,4 +384,182 @@ pub unsafe fn camera() -> Camera {
     let m: [[f32; 4]; 4] = rd(exe(CAMERA));
     let v = |i: usize| [m[i][0], m[i][1], m[i][2]];
     Camera { pos: v(0), fwd: v(1), up: v(2) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    extern "system" {
+        fn VirtualAlloc(at: usize, n: usize, kind: u32, protect: u32) -> usize;
+        fn VirtualFree(at: usize, n: usize, kind: u32) -> i32;
+    }
+    const RESERVE: u32 = 0x2000;
+    const COMMIT: u32 = 0x1000;
+    const RELEASE: u32 = 0x8000;
+    const READWRITE: u32 = 0x04;
+    const NOACCESS: u32 = 0x01;
+    const GUARD: u32 = 0x100;
+
+    unsafe fn pages() -> usize {
+        let a = VirtualAlloc(0, 0x3000, RESERVE, NOACCESS);
+        assert!(a != 0);
+        VirtualAlloc(a, 0x1000, COMMIT, READWRITE);
+        VirtualAlloc(a + 0x2000, 0x1000, COMMIT, READWRITE);
+        a
+    }
+
+    #[test]
+    fn alive_sees_readable_memory() {
+        let v = vec![7u8; 0x5000];
+        let p = v.as_ptr() as usize;
+        assert!(alive(p, 1));
+        assert!(alive(p, 0x5000));
+        assert!(alive(p + 4, 0x4ff0));
+        assert!(!alive(p + 3, 8) && alive_text(p + 3, 8));
+    }
+    #[test]
+    fn alive_refuses_a_hole_anywhere_in_the_range() {
+        unsafe {
+            let a = pages();
+            assert!(alive(a, 0x1000));
+            assert!(alive(a + 0x2000, 0x1000));
+            assert!(!alive(a + 0xff0, 0x20));
+            assert!(!alive(a, 0x3000));
+            assert!(!alive(a + 0x1800, 4));
+            VirtualFree(a, 0, RELEASE);
+            assert!(!alive(a, 8));
+        }
+    }
+    #[test]
+    fn alive_leaves_a_guard_page_armed() {
+        unsafe {
+            let a = VirtualAlloc(0, 0x1000, RESERVE | COMMIT, READWRITE | GUARD);
+            assert!(a != 0);
+            let _ = alive(a, 8);
+            let _ = alive(a, 8);
+            #[repr(C)]
+            struct Info { base: usize, alloc_base: usize, alloc_protect: u32, _p: u32, size: usize, state: u32, protect: u32, kind: u32, _q: u32 }
+            extern "system" { fn VirtualQuery(at: usize, out: *mut Info, n: usize) -> usize; }
+            let mut i: Info = std::mem::zeroed();
+            VirtualQuery(a, &mut i, std::mem::size_of::<Info>());
+            assert!(i.protect & GUARD != 0, "the guard page was used up: protect {:x}", i.protect);
+            VirtualFree(a, 0, RELEASE);
+        }
+    }
+    #[test]
+    fn alive_refuses_bad_pointers() {
+        assert!(!alive(0, 8));
+        assert!(!alive(0x8000, 8));
+        assert!(!alive(0x7fff_ffff_0000, 8));
+        let v = [1u8; 16];
+        assert!(alive(v.as_ptr() as usize, 0));
+        assert!(!alive(usize::MAX & !3, 8));
+    }
+}
+
+#[cfg(test)]
+mod slots_tests {
+    use super::Slots;
+    use std::cell::Cell;
+
+    fn sweep(s: &mut Slots, list: &[usize], yes: usize) -> (Vec<bool>, usize) {
+        let n = Cell::new(0);
+        let v = list.iter().enumerate().map(|(i, p)| s.check(i, *p, |p| { n.set(n.get() + 1); p == yes })).collect();
+        s.swept();
+        (v, n.get())
+    }
+
+    #[test]
+    fn unchanged_no_is_not_checked_again() {
+        let mut s = Slots::new(16);
+        let list: Vec<usize> = (1..=160).map(|i| 0x1000 * i).collect();
+        let (_, first) = sweep(&mut s, &list, 0);
+        assert_eq!(first, 160);
+        let (_, second) = sweep(&mut s, &list, 0);
+        assert_eq!(second, 10, "only the slots in turn (1 in 16)");
+    }
+    #[test]
+    fn a_yes_is_checked_every_time_and_can_turn_no() {
+        let mut s = Slots::new(16);
+        let list = vec![0x1000, 0x2000, 0x3000];
+        let (v, _) = sweep(&mut s, &list, 0x2000);
+        assert_eq!(v, [false, true, false]);
+        let (v, _) = sweep(&mut s, &list, 0);
+        assert_eq!(v, [false, false, false]);
+    }
+    #[test]
+    fn a_new_or_changed_pointer_is_always_checked() {
+        let mut s = Slots::new(16);
+        let (_, _) = sweep(&mut s, &[0x1000, 0x2000], 0);
+        let (v, n) = sweep(&mut s, &[0x1000, 0x5000, 0x6000], 0x5000);
+        assert_eq!(v, [false, true, false]);
+        assert!(n >= 2);
+    }
+    #[test]
+    fn every_slot_comes_in_turn_within_again_sweeps() {
+        let mut s = Slots::new(4);
+        let list = vec![0x1000; 10];
+        sweep(&mut s, &list, 0);
+        let mut seen = vec![false; 10];
+        for _ in 0..4 {
+            for (i, p) in list.iter().enumerate() { s.check(i, *p, |_| { seen[i] = true; false }); }
+            s.swept();
+        }
+        assert!(seen.iter().all(|x| *x), "{seen:?}");
+    }
+    #[test]
+    fn empty_slots_and_clear() {
+        let mut s = Slots::new(16);
+        assert!(!s.check(0, 0, |_| panic!("never checked")));
+        sweep(&mut s, &[0x1000], 0);
+        s.clear();
+        let (_, n) = sweep(&mut s, &[0x1000], 0);
+        assert_eq!(n, 1);
+    }
+    #[test]
+    fn a_yes_that_stays_is_found_every_sweep_with_its_full_check() {
+        let mut s = Slots::new(16);
+        let list = vec![0x1000, 0x2000, 0x3000];
+        for k in 0..20 {
+            let ran = Cell::new(false);
+            let v: Vec<bool> = list.iter().enumerate()
+                .map(|(i, p)| s.check(i, *p, |p| { if p == 0x2000 { ran.set(true); } p == 0x2000 })).collect();
+            s.swept();
+            assert_eq!(v, [false, true, false], "sweep {k}");
+            assert!(ran.get(), "sweep {k}: the yes was not checked again");
+        }
+    }
+}
+#[cfg(test)]
+mod builds {
+    use super::*;
+    #[test]
+    fn every_build_knows_every_address_used() {
+        for b in &BUILDS {
+            for a in USED { assert!(covers(b.moves, *a), "mod {}: no place for {a:x}", b.name); }
+        }
+    }
+    #[test]
+    fn the_first_build_moves_nothing() {
+        for a in USED { assert_eq!(moved(BUILDS[0].moves, *a), *a); }
+    }
+    #[test]
+    fn a_move_keeps_the_place_inside_its_region() {
+        assert_eq!(moved(MOVES_095, MAG_MACHINE), 0xed4878 + 0x60);
+        assert_eq!(moved(MOVES_095, MACHINES + MAG_PRESENT), 0xed4878 + MAG_PRESENT);
+        assert_eq!(moved(MOVES_095, crate::knife::RECORD), 0xc82938 + 9 * 0x80);
+        assert_eq!(moved(MOVES_095, SKEL + 0x318 + 0x158), 0xc79130 + 0x318 + 0x158);
+        assert_eq!(moved(MOVES_095, PLACE), 0x2d1c20);
+        assert!(!covers(MOVES_095, PLACE + 1));
+    }
+    #[test]
+    fn regions_of_a_build_never_overlap() {
+        for b in &BUILDS {
+            for (i, (a, n, _)) in b.moves.iter().enumerate() {
+                for (c, m, _) in &b.moves[i + 1..] { assert!(a + n <= *c || c + m <= *a, "mod {}: {a:x} and {c:x} overlap", b.name); }
+            }
+        }
+    }
+    #[test]
+    fn builds_have_different_stamps() { assert_ne!(BUILDS[0].stamp, BUILDS[1].stamp); }
 }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.5
+
+Named after the mod version it now also works with.
+
+- **Every setting that changes the game is now at the game's own value**, in this release and the ones after it. That was the feedback, and it's fair: my own taste in loot, ammunition, speed, jump, bullet speed and gunshot loudness was in the defaults. They are all still there to tune in the ini, set to `1` (or `0`) so you start from the plain game. **One exception:** `damage_world = 0.5` stays. With the new climbing a slip can drop you further than the plain game ever lets you fall, and half damage keeps that from killing you by accident while a fall still costs a medpen. Set it to `1` for the plain game.
+- **MetroExodusVR 0.9.5 as well as 0.9.4.** The start file takes whichever of the two it finds (`MODS.txt` lists them), the newer one first.
+- **Our own updater.** At each start, `MetroExodusUltimate-updater.exe` looks for a newer Metro Exodus Ultimate on GitHub and installs it only if the zip's checksum matches GitHub's and the new release works with the mod version you have. It keeps your ini, moves the old files to `older\<version>\`, and never touches RippeR37's mod. `auto_update = 0` switches it off.
+- **The right stick's click drops the magazine** (clip, box, drum) of every gun that doesn't open, as a release lever would (`click_drops`). The mod's melee on that click is off (`click_melee = 0` keeps it off; fists, the knife and gun bashing still work).
+- **Throwables at the left hip.** Only the knife hangs at the belt now. The right hand takes the throwable you chose from the left hip, where the left hand takes masks and filters (`throwables_at_hip`). The left stick's press no longer throws it by itself (`click_throw = 0`).
+- **The knife on mod 0.9.5:** Artyom's trench knife at the belt and in the hand, sized and placed by eye in the headset.
+- **Recoil** (`recoil`): the kick of every shot of yours, times the game's own. 1 = the game's.
+- **Draw distance** (`draw_distance`): models switch to their simpler versions this many times farther away. 1 = the game's.
+- **More kept saves:** the newest 25 autosaves (`autosaves_kept`) and 5 quick saves (`quick_saves_kept`) are kept as files of their own. On the Load page, hold X for a second (within a minute of opening it) to page through them two at a time.
+- The source is published without its comments, and now the start file, the ini and `package.ps1` are too.
+
 ## 0.9.2
 
 - The knife's six sounds come with the add-on now: `knife_swing.wav`, `knife_thrust.wav`, `knife_pull.wav`, `knife_draw.wav`, `knife_flip.wav` and `knife_hit.wav`, from Pixabay. Their makers and pages are in CREDITS.md. Your own WAV files under the same names take their place; unzipping 0.9.2 over an older folder replaces files with those names, so keep a copy of your own first.

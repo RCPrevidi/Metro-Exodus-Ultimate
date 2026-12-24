@@ -12,8 +12,10 @@ struct S {
     list: usize,
     at: [bool; 2],
     sign: bool,
+    slots: Slots,
+    level: usize,
 }
-static ST: Mutex<S> = Mutex::new(S { all: Vec::new(), next: 0, found: Vec::new(), list: 0, at: [false; 2], sign: false });
+static ST: Mutex<S> = Mutex::new(S { all: Vec::new(), next: 0, found: Vec::new(), list: 0, at: [false; 2], sign: false, slots: Slots::new(16), level: 0 });
 fn st() -> std::sync::MutexGuard<'static, S> { ST.lock().unwrap_or_else(|e| e.into_inner()) }
 
 pub fn on() -> bool { let c = cfg::get(); c.ladders > 0.0 && c.climb > 0.0 }
@@ -25,16 +27,17 @@ pub unsafe fn before_update() {
     if !alive(level, 0x18) { return; }
     let list: usize = rd(level + 0x10);
     let mut s = st();
-    if list != s.list { (s.list, s.next) = (list, 0); s.all.clear(); s.found.clear(); }
+    if list != s.list || level != s.level { (s.list, s.level, s.next) = (list, level, 0); s.all.clear(); s.found.clear(); s.slots.clear(); }
     const PIECE: usize = 1700;
     if !alive(list + s.next * 8, PIECE.min(65535 - s.next) * 8) { return; }
     for i in s.next..(s.next + PIECE).min(65535) {
         let e: usize = rd(list + i * 8);
-        if e != 0 && is_one(e) { s.found.push(e); }
+        if s.slots.check(i, e, |e| is_one(e)) { s.found.push(e); }
     }
     s.next += PIECE;
     if s.next >= 65535 {
         s.next = 0;
+        s.slots.swept();
         let f = std::mem::take(&mut s.found);
         if f.len() != s.all.len() { log(&format!("[ladder] {} in this level", f.len())); }
         s.all = f;

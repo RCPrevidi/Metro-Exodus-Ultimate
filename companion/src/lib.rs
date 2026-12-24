@@ -21,6 +21,9 @@ mod ladder;
 mod m;
 mod mend;
 mod opens;
+mod drops;
+mod recoil;
+mod lod;
 mod saves;
 mod sound;
 mod turn;
@@ -110,6 +113,8 @@ detour!(W_UPDATE, on_update, (p: usize, a: usize, b: usize, c: usize) -> usize, 
     dash::before_update(p);
     grabs::before_update(p);
     guns::before_update(p);
+    recoil::before_update(p);
+    lod::before_update();
     if cfg::get().log_gun > 0.0 { bullet::watch(); }
     f(p, a, b, c)
 });
@@ -141,7 +146,7 @@ detour!(W_PLACE, on_place, (h: usize, out: usize, item: usize, cur: usize) -> us
 });
 detour!(W_BULLET, on_bullet, (m: usize, a: usize, b: usize, c: usize, d: usize, e: usize, g: usize, h: usize, i: u32) -> usize, |f| {
     knife::shape(a, b, c);
-    bullet::make(|| f(m, a, b, c, d, e, g, h, i))
+    bullet::make(b, || f(m, a, b, c, d, e, g, h, i))
 });
 detour!(W_FLIGHT, on_flight, (b: usize, x: usize, y: usize, z: usize) -> usize, |f| { bullet::faster(b); f(b, x, y, z) });
 detour!(W_CARRY, on_carry, (i: usize, item: usize) -> u32, |f| { craft::carry(i, item, f(i, item)) });
@@ -158,6 +163,7 @@ detour!(W_AREAS, on_areas, (l: usize, out: usize, hands: usize) -> usize, |f| {
 });
 detour!(W_FLICK, on_flick, (gun: usize, hand: usize, told: usize) -> usize, |f| { let r = f(gun, hand, told); r & !0xff | opens::flicked(gun, hand, r as u8) as usize });
 detour!(W_DRUM, on_drum, (it: usize, out: usize, told: usize, d: usize) -> usize, |f| { opens::step(it, told, || f(it, out, told, d)) });
+detour!(W_HANDLING, on_handling, (w: usize, s: usize, a: usize, b: usize) -> usize, |f| { drops::before(w, s); f(w, s, a, b) });
 detour!(W_HIM, on_him, (p: usize, hit: usize) -> usize, |f| { damage::his(p, hit, || f(p, hit)) });
 detour!(W_OTHER, on_other, (h: usize, hit: usize) -> usize, |f| { damage::others(h, hit, || f(h, hit)) });
 detour!(W_OFF, on_off, (h: usize, hit: usize, n: usize) -> usize, |f| { damage::takes_off(h, hit, || f(h, hit, n)) });
@@ -180,6 +186,17 @@ detour!(W_SAVED, on_saved, (m: usize, a: usize, b: usize, c: usize) -> usize, |f
 detour!(W_FISTS, on_fists, (h: usize, o: usize, a: usize, d: usize) -> usize, |f| { let x = f(h, o, a, d); knife::fists(o); x });
 detour!(W_BONE, on_bone, (o: usize, s: usize, n: usize, d: usize) -> usize, |f| { let x = f(o, s, n, d); knife::bone(o); x });
 detour!(W_WORN, on_worn, (at: usize, yes: usize, aside: usize, d: usize) -> usize, |f| { f(at, knife::worn(at, yes), aside, d) });
+detour!(W_BELT, on_belt, (at: usize, on: usize) -> usize, |f| {
+    if let (Some(s), Some(it), Some(g)) = (knife::held_state(at), knife::knife_item(), W_BELT_SOME.get()) {
+        let g: unsafe extern "system" fn(usize, usize, usize) -> usize = std::mem::transmute(*g);
+        return knife::draw_copy(at, || g(at, it, s.as_ptr() as usize));
+    }
+    f(at, knife::belt(at, on))
+});
+detour!(W_COPY_SHOW, on_copy_show, (id: usize, place: usize) -> usize, |f| { knife::copy_show(id, place, |p| f(id, p)) });
+detour!(W_BELT_SOME, on_belt_some, (at: usize, item: usize, state: usize) -> usize, |f| {
+    if knife::belt_instead(at, item) { on_belt(at, 1) } else { f(at, item, state) }
+});
 detour!(W_BODY, on_body, (at: usize, item: usize) -> usize, |f| { knife::draw(at, item, |i| f(at, i)) });
 detour!(W_ORDER, on_order, (o: usize, n: usize) -> usize, |f| { knife::order(o, n); f(o, n) });
 detour!(W_PAGE, on_page, (a: usize, b: usize, c: usize, d: usize) -> usize, |f| { saves::page(); f(a, b, c, d) });
@@ -200,6 +217,8 @@ detour!(W_SOUND, on_sound, (w: usize, n: u32, a: u32, b: u32, c: u32, name: usiz
     sound::after_play(w, n, name);
     r
 });
+detour!(W_KICK, on_kick, (p: usize, x: f32, y: f32) -> (), |f| { let (x, y) = recoil::scale(0, p, x, y); f(p, x, y) });
+detour!(W_GUN_KICK, on_gun_kick, (p: usize, x: f32, y: f32) -> (), |f| { let (x, y) = recoil::scale(1, p, x, y); f(p, x, y) });
 
 fn start() {
     static ONCE: OnceLock<()> = OnceLock::new();
@@ -251,6 +270,7 @@ fn start() {
             hook_at(game::modv(game::SIGN), game::SIGN, on_sign as *const (), &W_SIGN, "its sign (the mod's)");
             hook_at(game::modv(game::FLICK), game::FLICK, on_flick as *const (), &W_FLICK, "flicks (the mod's)");
             hook_at(game::modv(game::DRUM), game::DRUM, on_drum as *const (), &W_DRUM, "drum and barrels (the mod's)");
+            hook_at(game::modv(game::HANDLING), game::HANDLING, on_handling as *const (), &W_HANDLING, "the gun in hand (the mod's)");
             hook(game::VIEW, on_view as *const (), &W_VIEW, "his view");
             hook(game::LOOK, on_look as *const (), &W_LOOK, "turning");
             hook_at(game::modv(game::LISTS_EMPTY), game::LISTS_EMPTY, on_empty as *const (), &W_EMPTY, "texture lists (the mod's)");
@@ -258,8 +278,13 @@ fn start() {
             hook_at(game::modv(game::FISTS), game::FISTS, on_fists as *const (), &W_FISTS, "fists (the mod's)");
             hook_at(game::modv(game::BONE_OF), game::BONE_OF, on_bone as *const (), &W_BONE, "the knife's bone");
             hook_at(game::modv(game::ON_BODY), game::ON_BODY, on_body as *const (), &W_BODY, "things on his body (the mod's)");
+            if let Some(a) = game::build().belt_none { hook_at(game::mod_here(a), a, on_belt as *const (), &W_BELT, "throwables on the belt (the mod's)"); }
+            if let Some(a) = game::build().belt_some { hook_at(game::mod_here(a), a, on_belt_some as *const (), &W_BELT_SOME, "throwables carried on the belt (the mod's)"); }
+            if let Some(c) = game::build().copies { hook_at(game::mod_here(c.show), c.show, on_copy_show as *const (), &W_COPY_SHOW, "throwables' copies shown (the mod's)"); }
             hook_at(game::modv(game::DRAW_ORDER), game::DRAW_ORDER, on_order as *const (), &W_ORDER, "orders to draw them (the mod's)");
             hook(game::LOAD_PAGE, on_page as *const (), &W_PAGE, "Load page");
+            hook_at(game::modv(game::KICK), game::KICK, on_kick as *const (), &W_KICK, "the kick of a shot (the mod's)");
+            hook(game::GUN_KICK, on_gun_kick as *const (), &W_GUN_KICK, "the gun's own kick");
             saves::start();
         }
     });

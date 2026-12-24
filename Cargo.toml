@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["companion"]
+members = ["companion", "updater"]
 
 [profile.release]
 panic = "abort"

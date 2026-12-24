@@ -9,18 +9,18 @@ The VR mod itself is RippeR37's work, and it is amazing work: the main campaign 
 ## What you need
 
 - Metro Exodus, Standard Edition, **Steam build 1.0.0.7**.
-- MetroExodusVR, version **exactly [0.9.4](https://github.com/RippeR37/MetroExodusVR/releases/tag/v0.9.4)**.
+- MetroExodusVR, version **[0.9.5](https://github.com/RippeR37/MetroExodusVR/releases/tag/v0.9.5) or [0.9.4](https://github.com/RippeR37/MetroExodusVR/releases/tag/v0.9.4)**.
 - Any OpenXR headset should do. I have tested only a Quest 3 through Virtual Desktop.
 
 With any other version of the game or the mod (Epic and GOG included) the add-on stands down: it changes nothing and you play the plain mod. The log file says so.
 
 ## Install, start, switch off, remove
 
-1. Install MetroExodusVR 0.9.4 and start it once the normal way, to see that it runs.
-2. Unzip `Metro-Exodus-Ultimate-0.9.2.zip` into the folder that holds `MetroExodusVR.exe`. You get a folder `Metro Exodus Ultimate` there.
+1. Install MetroExodusVR 0.9.5 (or 0.9.4) and start it once the normal way, to see that it runs.
+2. Unzip `Metro-Exodus-Ultimate-0.9.5.zip` into the folder that holds `MetroExodusVR.exe`. You get a folder `Metro Exodus Ultimate` there.
 3. Start Steam and your VR software as usual, then start `Metro Exodus Ultimate.cmd` in that folder.
 
-**Start file:** it finds the mod by itself, next to it or in your Steam libraries. `"Metro Exodus Ultimate.cmd" /find` only prints what it finds and starts nothing. It starts version 0.9.4 directly and so skips the mod's look for updates, because a newer mod would make the add-on stand down.
+**Start file:** it finds the mod by itself, next to it or in your Steam libraries. `"Metro Exodus Ultimate.cmd" /find` only prints what it finds and starts nothing. It starts the mod's version folder directly (0.9.5 if you have it, else 0.9.4) and so skips the mod's look for updates, because a mod newer than these would make the add-on stand down. Before that, our own updater looks for a newer Metro Exodus Ultimate (see Updates).
 
 **Switch off:** start the mod the normal way, with `MetroExodusVR.exe`. The add-on is loaded only by its own start file.
 
@@ -28,54 +28,43 @@ With any other version of the game or the mod (Epic and GOG included) the add-on
 
 **Do not run it as administrator:** OpenXR ignores add-ons like this one then.
 
+## Updates
+
+At each start, `MetroExodusUltimate-updater.exe` asks GitHub for the newest release of Metro Exodus Ultimate. It installs one only if it is newer, its zip matches the checksum GitHub gives for it, and it works with the mod version you have (its `MODS.txt` lists that version). Your `MetroExodusUltimate.ini` is kept, the old files go to `older\<version>\`, and then the game starts as usual. It never updates or changes RippeR37's mod: when he releases a new version, this add-on needs a new release first. `auto_update = 0` in the ini switches it off.
+
 ## Features and settings
 
 All settings are in `MetroExodusUltimate.ini`, next to the start file, each with a comment. Change a number and save: the running game picks it up within a second. A wrong value is refused and the old one stays.
 
 ### These change the balance of the game
 
-They are my taste, not a recommendation. Set them to the last column and the game is as hard as it was.
+After feedback, every one of these is at the game's own value, in this release and the ones after it. Tune them to your own taste if you like.
 
-| What it does | Setting | Default | As in the plain game |
-|---|---|---|---|
-| More crafting materials and bullets to find | `loot` | 3 times | `1` |
-| More ammunition of each kind can be carried, in any suit | `ammo_capacity` | 2 times | `1` |
-| Ammunition is cheaper to make | `ammo_cost` | half (0.5) | `1` |
-| Every kind of ammunition can be made in the backpack, not only steel balls and arrows | `craft_ammo` | 1 (on) | `0` |
-| One craft makes more bolts for the Helsing, for the price of one | `bolt_batch` | 10 | `1` |
-| Weapons can be cleaned in the backpack too (Weapons tab, CLEAN), for the workbench's cost in chemicals | `backpack_clean` | 1 (on) | `0` |
-| Falls, fire, gas and your own grenades hurt you less | `damage_world` | half (0.5) | `1` |
-| What creatures and people do to you | `damage_enemies` | 1 (off) | `1` |
-| What you do to others | `damage_dealt` | 1 (off) | `1` |
-| Mutants that take hold of you wait this many seconds after they have come near | `grab_wait` | 4 | `0` |
-| The Stallion and Sammy at the Aurora's workbench, with their parts. See below | `extra_guns` | 0 (off) | `0` |
-| Your bullets fly faster | `bullet_speed` | 3 times | `1` |
-| Everybody else's bullets fly faster | `bullet_speed_others` | 1 (off) | `1` |
-| Your gun is louder against everything else | `gun_volume` | 2.2 times | `1` |
-| Everybody else's guns are louder | `gun_volume_others` | 1.5 times | `1` |
-| You walk, sprint and crouch faster | `speed` | 1.3 times | `1` |
-| Sprint by itself after this many seconds straight ahead, not while aiming | `auto_sprint_seconds` | 2 | `0` |
-| A higher jump with a quicker fall | `jump_height` | 1.2 m | `0` |
+The one exception is `damage_world = 0.5`. With the climbing, a slip can drop you further than the plain game ever lets you fall. Half damage from falls, fire, gas and your own grenades keeps that from killing you by accident, while a fall still costs you a medpen. Set it to `1` for the plain game.
 
-For the balance of the plain game, with the rest of the add-on, put these lines in the ini in place of the ones there:
+| What it does | Setting | Default (= the plain game) |
+|---|---|---|
+| More crafting materials and bullets to find, times the game's own | `loot` | `1` |
+| More ammunition of each kind can be carried, in any suit | `ammo_capacity` | `1` |
+| What ammunition costs to make, times the game's own | `ammo_cost` | `1` |
+| Every kind of ammunition can be made in the backpack, not only steel balls and arrows | `craft_ammo` | `0` (off) |
+| How many bolts for the Helsing one craft makes, for the price of one | `bolt_batch` | `1` |
+| Weapons can be cleaned in the backpack too (Weapons tab, CLEAN), for the workbench's cost in chemicals | `backpack_clean` | `0` (off) |
+| Falls, fire, gas and your own grenades, times the game's own damage | `damage_world` | **`0.5`**, see above (plain game: `1`) |
+| What creatures and people do to you | `damage_enemies` | `1` |
+| What you do to others | `damage_dealt` | `1` |
+| Mutants that take hold of you wait this many seconds after they have come near | `grab_wait` | `0` |
+| The Stallion and Sammy at the Aurora's workbench, with their parts. See below | `extra_guns` | `0` (off) |
+| Your bullets' speed, times the game's own | `bullet_speed` | `1` |
+| Everybody else's bullets' speed | `bullet_speed_others` | `1` |
+| Your gun's loudness against everything else | `gun_volume` | `1` |
+| Everybody else's guns' loudness | `gun_volume_others` | `1` |
+| Your shots' kick, times the game's own | `recoil` | `1` |
+| Walking, sprinting and crouching speed, times the game's own | `speed` | `1` |
+| Sprint by itself after this many seconds straight ahead, not while aiming | `auto_sprint_seconds` | `0` (off) |
+| A higher jump with a quicker fall, in metres | `jump_height` | `0` (the game's jump) |
 
-```ini
-loot = 1
-ammo_capacity = 1
-ammo_cost = 1
-craft_ammo = 0
-bolt_batch = 1
-backpack_clean = 0
-damage_world = 1
-grab_wait = 0
-bullet_speed = 1
-bullet_speed_others = 1
-gun_volume = 1
-gun_volume_others = 1
-speed = 1
-auto_sprint_seconds = 0
-jump_height = 0
-```
+What I play with myself, for reference: `loot = 3`, `ammo_capacity = 2`, `ammo_cost = 0.5`, `craft_ammo = 1`, `bolt_batch = 10`, `backpack_clean = 1`, `grab_wait = 4`, `bullet_speed = 3`, `gun_volume = 2.2`, `gun_volume_others = 1.5`, `speed = 1.3`, `auto_sprint_seconds = 2`, `jump_height = 1.2`.
 
 ### Body, hands and guns
 
@@ -87,14 +76,19 @@ jump_height = 0
 | **Ladders.** The grip alone climbs them, hand over hand like a wall. The game's own way up is on button X, as the sign beside the ladder says | `ladders` | 1 (on) | `0` |
 | The arm stretches with a climbing hand, and the watch stays on it | `arm_stretch` | 2 (both arms) | `0` |
 | **Vaulting.** Hold an edge and jump, or run at it and jump: you go over it or onto it. Only your body moves, without the game's hand animation. `vault_pull = 0.3` lets a pull of 30 cm on the edge do it too | `vault` | 1 (on) | `0` |
-| **Knife.** It hangs at your belt, where the throwables were; those stay in the backpack. Grip takes it, with either hand, also beside a gun, when the hand is at the knife itself. It comes the way it hangs: thumb up, point down; the hand turned over, point up. A short press of the trigger turns it over. It cuts where the blade goes, and the other fist punches | `knife` | 1 (on) | `0` |
+| **Knife.** It hangs alone at your belt. Grip takes it, with either hand, also beside a gun, when the hand is at the knife itself. It comes the way it hangs: thumb up, point down; the hand turned over, point up. A short press of the trigger turns it over. It cuts where the blade goes, and the other fist punches | `knife` | 1 (on) | `0` |
 | **The knife's dash.** With the trigger held, a swing takes you a metre forward, a thrust two, toward the enemy ahead if there is one. Nothing hurts you on the way and for half a second after it, and there is a second between two | `knife_dash`, `knife_dash_thrust` | 1 m, 2 m | `0`, `0` |
 | **Gunstock.** Let go with the main hand and a two-handed gun stays put, so that hand is free for the bolt | `gunstock` | 1 (on) | `0` |
 | **Revolvers and the Ashot.** A click of the right stick opens the gun and the casings fall out, a light flick shuts it | `click_opens` | 1 (on) | `0` |
+| **Magazine release.** On every other gun the right stick's click drops the magazine (clip, box, drum), as a release lever would | `click_drops` | 1 (on) | `0` |
+| The mod's melee on that click. Fists, the knife and gun bashing still work without it | `click_melee` | 0 (off) | `1` |
+| **Throwables at the left hip.** The right hand takes the one you chose there, where the left hand takes masks and filters. None hangs at the belt | `throwables_at_hip` | 1 (on) | `0` |
+| The left stick's press throws the chosen throwable by itself | `click_throw` | 0 (off) | `1` |
 | **Medpen.** Left palm up and grip, and it is in your hand. The shoulder works as before | `medpen_palm` | 50 degrees | `0` |
 | **Holster buzz.** Each holster gives one short buzz, then none until that hand was well away from your body | `holster_buzz` | 1 | `2` |
 | **Hybrid turning.** A snap turn swings round and eases into place. Leave the mod's menu on SNAP; its angle is the step | `hybrid_turn` | 1 (on) | `0` |
-| **Quick saves.** Each quick save is also kept as a file of its own, about 12 MB. The Load page shows the newest three | `quick_saves` | 1 (on) | `0`, then start again |
+| **Kept saves.** Each quick save and autosave is also kept as a file of its own, about 12 MB: the newest 25 autosaves and 5 quick saves (`autosaves_kept`, `quick_saves_kept`; 0 = keep all). On the Load page, hold X for a second within a minute of opening it to page through them, two at a time | `quick_saves` | 1 (on) | `0`, then start again |
+| **Draw distance.** Models switch to their simpler versions this many times farther away | `draw_distance` | 1 (the game's) | `1` |
 | **Crash guard.** See below | `mend_lists` | 1 (on) | `0` |
 
 ## The Stallion and Sammy
@@ -105,7 +99,7 @@ This is the one setting that leaves something behind: a gun you have taken, and 
 
 ## The crash guard
 
-Version 0.9.4 of the mod can crash at a door, a closing menu or a load, some time after a gun with a scope was used. It keeps a list of the textures each view draws to. The lists of the two eyes are emptied again and again as you play, the scope's list never is. So it grows for as long as you play with a scope, until it names a texture that was deleted long ago. The guard empties the scope's list together with the other two. It changes nothing else, and `mend_lists = 0` switches it off.
+Version 0.9.4 of the mod can crash at a door, a closing menu or a load, some time after a gun with a scope was used. It keeps a list of the textures each view draws to. The lists of the two eyes are emptied again and again as you play, the scope's list never is. So it grows for as long as you play with a scope, until it names a texture that was deleted long ago. The guard empties the scope's list together with the other two. It changes nothing else, and `mend_lists = 0` switches it off. It runs on 0.9.5 too, where I haven't yet carried a scoped gun.
 
 State of testing: without the guard the scope's list grew to about 400 entries within two minutes, with it the list stays empty. One dead entry put into the list by hand crashed the plain mod at the next menu, at the same address as my two real crashes, and did nothing with the guard on. The picture in the scope looked the same either way. I have not yet played for hours with it.
 
@@ -115,7 +109,7 @@ State of testing: without the guard the scope's list grew to about 400 entries w
 - The mod can crash when you quit the game. It does that without the add-on as well, and I have not fixed it.
 - Loose things under 1.1 m, such as crates and chairs, cannot be gripped for climbing (`climb_min_size`).
 - With a far climbing grip the sleeve of the stretched arm covers part of the watch.
-- The Load page has room for the newest three quick saves, fewer if you have quick saves in the DLCs. For an older one set `quick_saves_skip` and start again. Nothing deletes the old files for you.
+- At some spots, opening the backpack's menu moves the view far away from Artyom: every time at one place in Yamantau, now and then on a train wagon or a pallet. It happens with the plain mod as well, on 0.9.5 and 0.9.4, and is reported to RippeR37 ([#61](https://github.com/RippeR37/MetroExodusVR/issues/61)). A quick save before opening the menu there helps.
 - The extra quick saves need Steam running.
 
 ## Not tested
@@ -123,6 +117,8 @@ State of testing: without the guard the scope's list grew to about 400 entries w
 - Other headsets and other VR software than a Quest 3 through Virtual Desktop.
 - The mod's left-handed mode. The medpen gesture is for the left hand and the opening click is on the right stick.
 - The two DLCs.
+- On mod 0.9.5, not yet run at all: opening revolvers and the Ashot, the crash guard with a scoped gun, the mutants' grab.
+- The updater installing a newer release: there is none yet. It has only checked GitHub and found itself up to date.
 - New in 0.9 and tried only with a scripted headset on the desk, not yet on my own head: the dash, the damage settings, and the Stallion and Sammy. The swap page of the Aurora's own bench I have not seen with those two on it.
 - The knife against people. Only mutants have tasted it.
 - New in 0.9.1: the hit sound (`knife_hit.wav`) has not played yet on my own head.
@@ -138,7 +134,7 @@ You need [Rust](https://rustup.rs) with the MSVC toolchain and the Visual Studio
 powershell -NoProfile -ExecutionPolicy Bypass -File package.ps1
 ```
 
-That builds the DLL and makes `dist\Metro-Exodus-Ultimate-0.9.2.zip`. `cargo build --release` alone builds only the DLL. The add-on is an OpenXR API layer: it sits between the mod and the VR software and hooks functions of the game and the mod in memory. The addresses are in `companion/src/game.rs`, and the version check that guards them is in the same file.
+That builds the DLL and the updater and makes `dist\Metro-Exodus-Ultimate-0.9.5.zip`. `cargo build --release` alone builds only the DLL. The add-on is an OpenXR API layer: it sits between the mod and the VR software and hooks functions of the game and the mod in memory. The addresses are in `companion/src/game.rs`, and the version check that guards them is in the same file.
 
 ## Reporting a problem
 

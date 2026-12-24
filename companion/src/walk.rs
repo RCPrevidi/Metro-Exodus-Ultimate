@@ -29,13 +29,16 @@ pub unsafe fn controller(player: usize) -> Option<usize> {
     let c: usize = rd(m + 0x10);
     alive(c, 0x520).then_some(c)
 }
-unsafe fn is_player(ctrl: usize) -> Option<usize> {
+pub unsafe fn is_player(ctrl: usize) -> Option<usize> {
+    let e = Skel::named();
+    if !alive(e + 0x758, 8) || controller(e)? != ctrl { return None; }
     let k = Skel::get()?;
-    (controller(k.entity)? == ctrl).then_some(k.entity)
+    (k.entity == e).then_some(e)
 }
 pub unsafe fn air_state(ctrl: usize) -> u32 { (rd::<u32>(ctrl + 0x34) >> 8) & 0xf }
 
 pub unsafe fn speed(player: usize, v: f32) -> f32 {
+    if Skel::named() != player { return v; }
     match Skel::get() {
         Some(k) if k.entity == player => ramp(player, v) * cfg::get().speed,
         _ => v,
@@ -160,6 +163,7 @@ pub unsafe fn before_step(ctrl: usize) {
 
 pub unsafe fn before_update(player: usize) {
     let c = cfg::get();
+    if Skel::named() != player { return; }
     match Skel::get() {
         Some(k) if k.entity == player => {}
         _ => return,

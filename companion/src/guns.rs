@@ -41,6 +41,8 @@ struct S {
     found: HashSet<usize>,
     again: Option<Instant>,
     tries: Vec<(usize, u16, usize, u32)>,
+    slots: Slots,
+    seen_in: (usize, usize),
 }
 static ST: Mutex<Option<S>> = Mutex::new(None);
 static ASKED: Mutex<Vec<(u16, usize)>> = Mutex::new(Vec::new());
@@ -73,18 +75,20 @@ pub unsafe fn before_update(player: usize) {
     if !alive(level, 0x18) { return; }
     let list: usize = rd(level + 0x10);
     let mut g = ST.lock().unwrap_or_else(|e| e.into_inner());
-    let s = g.get_or_insert_with(|| S { next: 0, found: HashSet::new(), again: None, tries: Vec::new() });
+    let s = g.get_or_insert_with(|| S { next: 0, found: HashSet::new(), again: None, tries: Vec::new(), slots: Slots::new(4), seen_in: (0, 0) });
+    if s.seen_in != (level, list) { s.seen_in = (level, list); s.slots.clear(); }
     if s.again.is_some_and(|t| Instant::now() < t) { return; }
     const PIECE: usize = 800;
     if !alive(list + s.next * 8, PIECE.min(65535 - s.next) * 8) { return; }
     for i in s.next..(s.next + PIECE).min(65535) {
         let e: usize = rd(list + i * 8);
-        if e == 0 || !object(e, 0x400) || !KINDS.contains(&class(e)) { continue; }
+        if !s.slots.check(i, e, |e| object(e, 0x400) && KINDS.contains(&class(e))) { continue; }
         let on = linked(rd(e + ON));
         if on != 0 && on != player { s.found.insert(on); }
     }
     s.next += PIECE;
     if s.next < 65535 { return; }
+    s.slots.swept();
     (s.next, s.again) = (0, Some(Instant::now() + Duration::from_secs(5)));
     for on in std::mem::take(&mut s.found) {
         let all = guns(on);
